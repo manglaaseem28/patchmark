@@ -1,34 +1,138 @@
+<div align="center">
+
 # Patchmark
 
-A local workbench for evaluating AI coding assistants on real software
-engineering tasks. Patchmark gives each model the same frozen task, applies the
-patch it proposes inside an isolated container, runs the tests, and reports
-correctness, latency, token use and cost across repeated runs.
+**Which AI coding assistant actually fixes your code?**
 
-> **Status: early development.** Nothing here is usable end to end yet.
+Give every model the same task. Apply each patch in an isolated container.<br>
+Run the tests. Compare correctness, speed and cost over repeated runs.
 
-| Area | State |
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB.svg)
+![Status: early development](https://img.shields.io/badge/status-early%20development-orange.svg)
+
+[Why](#why) · [How it works](#how-it-works) · [Status](#status) · [Quick start](#quick-start) · [Design](#design-decisions)
+
+</div>
+
+---
+
+> [!NOTE]
+> Patchmark is under active development and cannot run a full benchmark yet.
+> [Status](#status) lists what works today.
+
+## Why
+
+A coding assistant can give a convincing explanation and clean-looking code that
+still breaks your project. Seeing it work once does not settle it either: the same
+model can solve a task on one run and fail it on the next.
+
+Patchmark is built to answer practical questions:
+
+- Does the patch fix the problem **without breaking what already worked**?
+- How often does the model succeed over **repeated, independent runs**?
+- What does each **successful** fix cost, in money and in time?
+- Which solution do **people** prefer when they cannot see which model wrote it?
+
+## How it works
+
+```mermaid
+flowchart LR
+    T["Task<br/>code + problem + tests"] --> P["Frozen prompt"]
+    P --> M1["Model A"]
+    P --> M2["Model B"]
+    M1 --> V["Validate patch"]
+    M2 --> V
+    V --> S["Docker sandbox<br/>no network, no mounts"]
+    S --> E["Test results"]
+    E --> R["Success rate, latency,<br/>tokens, cost"]
+    E --> H["Blind human<br/>comparison"]
+```
+
+1. **Freeze the task.** Source, tests and prompt become an immutable, checksummed version.
+2. **Ask each model** for a patch, several times, under identical conditions.
+3. **Validate the patch** as untrusted input: allowed paths only, no changes to tests.
+4. **Run the tests** in a disposable container with no network access.
+5. **Compare** the results, always shown with their sample size.
+
+### Principles
+
+| | |
 |---|---|
-| Database schema and migrations | Done |
-| Task manifest validation | Done |
-| Patch parsing and path policy | Done |
-| Docker sandbox, orchestration, providers | In progress |
-| REST API, CLI, dashboard | Planned |
+| **Reproducible** | Every run traces back to its task version, prompt, model settings and sandbox image. |
+| **Honest** | Passing tests is evidence, not proof. Unknown costs are shown as unknown, and simulated results are labelled. |
+| **Cautious** | Generated code is untrusted and never runs directly on your machine. |
+| **Provider-neutral** | Models sit behind one small interface. A built-in mock provider will need no API keys. |
 
-Design decisions are recorded in [docs/decisions](docs/decisions/README.md).
+## Status
 
-## Development
+| Component | State |
+|---|---|
+| Database schema and migrations | ✅ Working |
+| Task format and validation | ✅ Working |
+| Patch parsing and path rules | ✅ Working |
+| Docker sandbox and test evaluation | 🚧 In progress |
+| Run orchestration, retries and recovery | 🚧 In progress |
+| Mock, Anthropic and OpenAI providers | 🚧 In progress |
+| REST API and command-line tool | 📋 Planned |
+| Web dashboard and blind comparison | 📋 Planned |
+| Built-in benchmark tasks | 📋 Planned |
 
-Requires Python 3.12+, [uv](https://docs.astral.sh/uv/) and Docker.
+## Quick start
+
+You need Python 3.12+, [uv](https://docs.astral.sh/uv/) and Docker.
 
 ```bash
-docker compose up -d --wait       # PostgreSQL on 5433, Redis on 6380
+git clone https://github.com/manglaaseem28/patchmark.git
+cd patchmark
+docker compose up -d --wait     # PostgreSQL on 5433, Redis on 6380
+
 cd backend
-uv sync
-uv run alembic upgrade head
-uv run pytest
-uv run ruff check . && uv run mypy
+uv sync                         # install dependencies
+uv run alembic upgrade head     # create the database schema
+uv run pytest                   # run the tests
 ```
+
+The ports differ from the PostgreSQL and Redis defaults so Patchmark can run next
+to databases you already have.
+
+## Technology
+
+| Layer | Tools |
+|---|---|
+| Backend | Python, FastAPI, SQLAlchemy, Pydantic, Alembic |
+| Jobs and storage | Celery, Redis, PostgreSQL |
+| Frontend (planned) | React, TypeScript, Vite, Material UI |
+| Isolation | Docker |
+| Quality | Pytest, Ruff, MyPy (strict) |
+
+## Project layout
+
+```text
+backend/
+  patchmark/     Application package
+  migrations/    Database migrations
+  tests/         Test suite
+docs/decisions/  Why things are built the way they are
+```
+
+## Design decisions
+
+The choices that shape Patchmark are written down with their trade-offs. Good
+places to start:
+
+- [PostgreSQL owns run state; Celery only carries hints](docs/decisions/0002-database-as-source-of-truth.md)
+- [Model patches are parsed, validated and re-serialised](docs/decisions/0005-canonical-patches.md)
+- [The sandbox gets no mounts and no network](docs/decisions/0006-sandbox-without-mounts.md)
+- [Success rate counts only what the model is responsible for](docs/decisions/0007-outcome-attribution.md)
+
+[See all decisions →](docs/decisions/README.md)
+
+## Security
+
+Docker isolation reduces risk but is **not a complete security boundary** against
+hostile code. Patchmark is designed for a developer running trusted tasks on their
+own machine, not as a public service.
 
 ## License
 
