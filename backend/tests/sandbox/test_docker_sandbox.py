@@ -202,10 +202,10 @@ def test_missing_image_is_an_infrastructure_error() -> None:
 
 def test_stale_containers_are_removed() -> None:
     image = SETTINGS.sandbox_images["python-3.13"]
-    labels = ["--label=patchmark.sandbox=true", "--label=patchmark.run=test"]
+    labels = ["--label=patchmark.stale-test=true", "--label=patchmark.run=test"]
     command = ["docker", "run", "-d", *labels, "--entrypoint=sleep", image, "60"]
     subprocess.run(command, check=True, capture_output=True)
-    sandbox = DockerSandbox(SETTINGS)
+    sandbox = DockerSandbox(SETTINGS, label="patchmark.stale-test")
     assert sandbox.remove_stale(timedelta(hours=1)) == 0
     # Negative age: tolerate clock skew between this machine and the Docker VM.
-    assert sandbox.remove_stale(timedelta(seconds=-60)) >= 1
+    assert sandbox.remove_stale(timedelta(seconds=-60)) == 1

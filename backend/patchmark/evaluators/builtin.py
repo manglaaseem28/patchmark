@@ -45,7 +45,6 @@ class RegressionReport(BaseModel):
 
 
 class ResourceReport(BaseModel):
-    generation_latency_ms: int | None
     sandbox_duration_ms: int | None
     total_duration_ms: int | None
     timed_out: bool
@@ -86,7 +85,6 @@ def evaluate_regression(context: EvaluationContext) -> RegressionReport:
 def evaluate_resources(context: EvaluationContext) -> ResourceReport:
     sandbox = context.sandbox
     return ResourceReport(
-        generation_latency_ms=context.generation_latency_ms,
         sandbox_duration_ms=sandbox.duration_ms if sandbox else None,
         total_duration_ms=context.total_duration_ms,
         timed_out=bool(sandbox and _timed_out(context)),

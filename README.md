@@ -18,8 +18,8 @@ Run the tests. Compare correctness, speed and cost over repeated runs.
 ---
 
 > [!NOTE]
-> Patchmark is under active development and cannot run a full benchmark yet.
-> [Status](#status) lists what works today.
+> Patchmark is under active development. The benchmark engine works end to end, but
+> there is no command-line tool or dashboard to drive it yet. See [Status](#status).
 
 ## Why
 
@@ -62,7 +62,7 @@ flowchart LR
 | **Reproducible** | Every run traces back to its task version, prompt, model settings and sandbox image. |
 | **Honest** | Passing tests is evidence, not proof. Unknown costs are shown as unknown, and simulated results are labelled. |
 | **Cautious** | Generated code is untrusted and never runs directly on your machine. |
-| **Provider-neutral** | Models sit behind one small interface. A built-in mock provider will need no API keys. |
+| **Provider-neutral** | Models sit behind one small interface. A built-in mock provider needs no API keys. |
 
 ## Status
 
@@ -72,8 +72,9 @@ flowchart LR
 | Task format and validation | ✅ Working |
 | Patch parsing and path rules | ✅ Working |
 | Docker sandbox and test evaluation | ✅ Working |
-| Run orchestration, retries and recovery | 🚧 In progress |
-| Mock, Anthropic and OpenAI providers | 🚧 In progress |
+| Run orchestration, retries and recovery | ✅ Working |
+| Mock provider (no API key needed) | ✅ Working |
+| Anthropic and OpenAI providers | 🧪 Tested against a simulated API only |
 | REST API and command-line tool | 📋 Planned |
 | Web dashboard and blind comparison | 📋 Planned |
 | Built-in benchmark tasks | 📋 Planned |
@@ -92,7 +93,7 @@ cd backend
 uv sync                         # install dependencies
 uv run alembic upgrade head     # create the database schema
 uv run pytest                   # run all tests, including real containers
-uv run pytest -m "not docker"   # run only the tests that need no Docker
+uv run pytest -m "not docker"   # skip the tests that start containers
 ```
 
 The ports differ from the PostgreSQL and Redis defaults so Patchmark can run next
@@ -125,6 +126,7 @@ The choices that shape Patchmark are written down with their trade-offs. Good
 places to start:
 
 - [PostgreSQL owns run state; Celery only carries hints](docs/decisions/0002-database-as-source-of-truth.md)
+- [Runs are claimed with a lease and a fencing token](docs/decisions/0003-leases-and-fencing.md)
 - [Model patches are parsed, validated and re-serialised](docs/decisions/0005-canonical-patches.md)
 - [The sandbox gets no mounts and no network](docs/decisions/0006-sandbox-without-mounts.md)
 - [Success rate counts only what the model is responsible for](docs/decisions/0007-outcome-attribution.md)

@@ -28,7 +28,6 @@ from patchmark.sandbox.base import (
 
 logger = logging.getLogger(__name__)
 
-_LABEL = "patchmark.sandbox"
 _POLL_SECONDS = 0.2
 _MAX_RESULT_BYTES = 8_000_000
 # The Docker CLI gets only what it needs to find the daemon, never API keys.
@@ -43,8 +42,9 @@ class _RunnerResult(BaseModel):
 
 
 class DockerSandbox:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, label: str = "patchmark.sandbox") -> None:
         self._settings = settings
+        self._label = label  # Marks our containers, for remove_stale().
 
     def run(self, request: SandboxRequest, should_cancel: Callable[[], bool]) -> SandboxResult:
         image = self._settings.sandbox_images.get(request.environment)
@@ -96,7 +96,7 @@ class DockerSandbox:
 
     def remove_stale(self, older_than: timedelta) -> int:
         """Remove containers left behind by a worker that died mid-run."""
-        listing = _docker("ps", "-aq", "--filter", f"label={_LABEL}")
+        listing = _docker("ps", "-aq", "--filter", f"label={self._label}")
         removed = 0
         for container in listing.split():
             try:
@@ -115,7 +115,7 @@ class DockerSandbox:
         proxies += [arg for var in _PROXY_VARS for arg in ("--env", f"{var.lower()}=")]
         return [
             *("docker", "run", "--interactive", "--init", "--pull=never", f"--name={name}"),
-            *(f"--label={_LABEL}=true", f"--label=patchmark.run={request.label}"),
+            *(f"--label={self._label}=true", f"--label=patchmark.run={request.label}"),
             *("--network=none", "--read-only", "--user=10001:10001", "--cap-drop=ALL"),
             *("--security-opt=no-new-privileges", "--ipc=none", "--log-driver=none"),
             *(f"--memory={memory}", f"--memory-swap={memory}", f"--cpus={request.cpu_limit}"),

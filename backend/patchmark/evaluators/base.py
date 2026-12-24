@@ -20,7 +20,6 @@ class EvaluationContext:
     patch: Patch | None = None
     patch_error: str | None = None
     sandbox: SandboxResult | None = None
-    generation_latency_ms: int | None = None
     total_duration_ms: int | None = None
 
     def suite(self, name: str) -> SuiteResult | None:
