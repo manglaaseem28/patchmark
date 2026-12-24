@@ -62,6 +62,7 @@ class ProviderSecrets(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=_ENV_FILE, extra="ignore")
 
+    # Fields map to ANTHROPIC_API_KEY and OPENAI_API_KEY.
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
 
