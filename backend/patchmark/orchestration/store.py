@@ -196,6 +196,7 @@ class RunStore:
             self._record_cost(session, row, result)
             if result.error:
                 row.status = AttemptStatus.FAILED
+                row.possibly_billed = result.error.possibly_billed
                 row.error_category = result.error.category
                 row.error_message = result.error.message
                 return

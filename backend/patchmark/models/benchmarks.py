@@ -2,7 +2,16 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, UniqueConstraint, text
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from patchmark.models.base import Base, CreatedAt, Json, Money, UuidPk, enum_column
@@ -137,6 +146,9 @@ class ModelAttempt(Base):
     latency_ms: Mapped[int | None]
     error_category: Mapped[Outcome | None] = mapped_column(enum_column(Outcome, "error_category"))
     error_message: Mapped[str | None] = mapped_column(Text)
+    # False only when the provider certainly did not process the request. If this is
+    # true and usage is unknown, the run's tokens and cost are unknown too.
+    possibly_billed: Mapped[bool] = mapped_column(default=True, server_default=true())
     pricing_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("pricing_configurations.id"))
     # Upper bound held against the budget until the real cost is known.
     reserved_cost_usd: Mapped[Decimal | None] = mapped_column(Money)
