@@ -71,7 +71,7 @@ flowchart LR
 | Database schema and migrations | ✅ Working |
 | Task format and validation | ✅ Working |
 | Patch parsing and path rules | ✅ Working |
-| Docker sandbox and test evaluation | 🚧 In progress |
+| Docker sandbox and test evaluation | ✅ Working |
 | Run orchestration, retries and recovery | 🚧 In progress |
 | Mock, Anthropic and OpenAI providers | 🚧 In progress |
 | REST API and command-line tool | 📋 Planned |
@@ -86,11 +86,13 @@ You need Python 3.12+, [uv](https://docs.astral.sh/uv/) and Docker.
 git clone https://github.com/manglaaseem28/patchmark.git
 cd patchmark
 docker compose up -d --wait     # PostgreSQL on 5433, Redis on 6380
+docker build -t patchmark-sandbox-python:3.13 sandbox
 
 cd backend
 uv sync                         # install dependencies
 uv run alembic upgrade head     # create the database schema
-uv run pytest                   # run the tests
+uv run pytest                   # run all tests, including real containers
+uv run pytest -m "not docker"   # run only the tests that need no Docker
 ```
 
 The ports differ from the PostgreSQL and Redis defaults so Patchmark can run next
@@ -113,6 +115,7 @@ backend/
   patchmark/     Application package
   migrations/    Database migrations
   tests/         Test suite
+sandbox/         Evaluation image and the runner inside it
 docs/decisions/  Why things are built the way they are
 ```
 
