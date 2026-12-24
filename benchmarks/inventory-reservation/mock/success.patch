@@ -1,0 +1,32 @@
+diff --git a/src/inventory/service.py b/src/inventory/service.py
+--- a/src/inventory/service.py
++++ b/src/inventory/service.py
+@@ -14,18 +14,20 @@
+     def reserve(self, sku: str, quantity: int) -> int:
+         """Take `quantity` units and return the remaining stock level."""
+         _check_quantity(quantity)
+-        level = self._store.get(sku)
+-        if level < quantity:
+-            raise OutOfStockError(f"{sku}: wanted {quantity}, have {level}")
+-        self._store.set(sku, level - quantity)
+-        return level - quantity
++        while True:
++            level = self._store.get(sku)
++            if level < quantity:
++                raise OutOfStockError(f"{sku}: wanted {quantity}, have {level}")
++            if self._store.compare_and_set(sku, level, level - quantity):
++                return level - quantity
+ 
+     def release(self, sku: str, quantity: int) -> int:
+         """Return `quantity` units and return the new stock level."""
+         _check_quantity(quantity)
+-        level = self._store.get(sku)
+-        self._store.set(sku, level + quantity)
+-        return level + quantity
++        while True:
++            level = self._store.get(sku)
++            if self._store.compare_and_set(sku, level, level + quantity):
++                return level + quantity
+ 
+ 
+ def _check_quantity(quantity: int) -> None:

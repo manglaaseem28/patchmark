@@ -1,0 +1,20 @@
+diff --git a/src/replica/customers.py b/src/replica/customers.py
+--- a/src/replica/customers.py
++++ b/src/replica/customers.py
+@@ -6,10 +6,16 @@
+ 
+     def __init__(self) -> None:
+         self._records: dict[str, dict[str, str]] = {}
++        self._versions: dict[str, int] = {}
+ 
+     def apply(self, event: ChangeEvent) -> bool:
++        latest = self._versions.get(event.customer_id)
++        if latest is not None and event.version <= latest:
++            return False
++        self._versions[event.customer_id] = event.version
+         if event.kind == "delete":
+             self._records.pop(event.customer_id, None)
++            self._versions.pop(event.customer_id, None)
+         else:
+             self._records[event.customer_id] = dict(event.data)
+         return True

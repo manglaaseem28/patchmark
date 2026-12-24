@@ -1,0 +1,38 @@
+id: pagination
+name: Fix missing and duplicate rows in cursor pagination
+language: python
+difficulty: medium
+category: api_development
+version: 1
+tags: [pagination, api]
+description: >
+  Fix cursor pagination that skips rows with equal timestamps and returns short
+  pages when a filter is used.
+problem_statement: |
+  `list_orders` returns orders newest first, one page at a time. Clients report two
+  problems when they walk through all pages:
+
+  1. Some orders never appear. This happens when several orders have the same
+     `created_at` and a page ends between them.
+  2. With a `status` filter, pages contain fewer orders than `limit`, sometimes
+     none, although more matching orders follow.
+
+  Fix both problems.
+expected_behavior: |
+  - Walking through all pages returns every matching order exactly once.
+  - Orders are sorted by `created_at`, newest first. Orders with the same
+    `created_at` are sorted by `id`, highest first.
+  - Every page except the last contains exactly `limit` orders, with or without a
+    filter.
+  - `next_cursor` is `None` on the last page, including when that page is full.
+  - Orders created while a client is paging do not cause duplicates or gaps among
+    older orders.
+  - An invalid cursor raises `ValueError`.
+visible_test_instructions: >
+  Cursors are opaque to clients, so their format may change. `list_orders` and
+  `Page` must keep their signatures.
+allowed_paths: [src/]
+evaluation:
+  command: [pytest, tests/target]
+  regression_command: [pytest, tests/regression]
+  timeout_seconds: 30

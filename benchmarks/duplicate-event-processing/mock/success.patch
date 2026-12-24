@@ -1,0 +1,26 @@
+diff --git a/src/shipping/handler.py b/src/shipping/handler.py
+--- a/src/shipping/handler.py
++++ b/src/shipping/handler.py
+@@ -3,17 +3,20 @@
+ 
+ 
+ class ShipmentHandler:
+-    """Books shipments for paid orders."""
++    """Books shipments for paid orders. Safe under at-least-once delivery."""
+ 
+     def __init__(self, carrier: Carrier) -> None:
+         self._carrier = carrier
+         self._tracking: dict[str, list[str]] = {}
++        self._processed: set[str] = set()
+ 
+     def handle(self, event: Event) -> None:
+-        if event.type != "order.paid":
++        if event.type != "order.paid" or event.id in self._processed:
+             return
+         tracking_number = self._carrier.book(event.order_id, event.items)
+         self._tracking.setdefault(event.order_id, []).append(tracking_number)
++        # Only after booking, so a failed event is processed on redelivery.
++        self._processed.add(event.id)
+ 
+     def tracking_numbers(self, order_id: str) -> list[str]:
+         return list(self._tracking.get(order_id, []))

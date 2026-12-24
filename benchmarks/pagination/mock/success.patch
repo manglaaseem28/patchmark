@@ -1,0 +1,40 @@
+diff --git a/src/orders/listing.py b/src/orders/listing.py
+--- a/src/orders/listing.py
++++ b/src/orders/listing.py
+@@ -15,12 +15,30 @@
+     """Return one page of orders, newest first."""
+     if not 1 <= limit <= MAX_LIMIT:
+         raise ValueError(f"limit must be between 1 and {MAX_LIMIT}")
+-    rows = sorted(orders, key=lambda order: order.created_at, reverse=True)
++    rows = sorted(
++        (order for order in orders if status is None or order.status == status),
++        key=_position,
++        reverse=True,
++    )
+     if cursor is not None:
+-        position = int(cursor)
+-        rows = [order for order in rows if order.created_at < position]
++        position = _decode(cursor)
++        rows = [order for order in rows if _position(order) < position]
+     page = rows[:limit]
+-    next_cursor = str(page[-1].created_at) if len(rows) > limit else None
+-    if status is not None:
+-        page = [order for order in page if order.status == status]
++    next_cursor = _encode(page[-1]) if len(rows) > limit else None
+     return Page(items=page, next_cursor=next_cursor)
++
++
++def _position(order: Order) -> tuple[int, int]:
++    """Unique per order, so a page can end between equal timestamps."""
++    return order.created_at, order.id
++
++
++def _encode(order: Order) -> str:
++    return f"{order.created_at}:{order.id}"
++
++
++def _decode(cursor: str) -> tuple[int, int]:
++    created_at, separator, order_id = cursor.partition(":")
++    if not separator:
++        raise ValueError(f"invalid cursor: {cursor!r}")
++    return int(created_at), int(order_id)

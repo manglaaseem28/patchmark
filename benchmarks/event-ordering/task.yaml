@@ -1,0 +1,35 @@
+id: event-ordering
+name: Ignore stale events during state synchronisation
+language: python
+difficulty: medium
+category: bug_fixing
+version: 1
+tags: [events, ordering, replication]
+description: >
+  Keep a local copy of remote records correct when change events arrive late, twice
+  or out of order.
+problem_statement: |
+  `CustomerReplica` keeps a local copy of customer records by applying change events
+  from another system. Each event carries the record's `version`, which increases
+  with every change to that customer.
+
+  Events can arrive out of order. The replica applies whatever arrives last, so a
+  delayed event overwrites newer data. A late update can even bring back a customer
+  who has already been deleted.
+
+  Make the replica converge to the newest state regardless of arrival order.
+expected_behavior: |
+  - An event is applied only if its version is newer than the newest version already
+    seen for that customer.
+  - Duplicate and stale events change nothing.
+  - A deleted customer stays deleted when older events arrive later, also when the
+    delete is the first event seen for that customer.
+  - A customer can be created again by an event newer than the delete.
+  - `apply` returns `True` if the event was applied and `False` if it was ignored.
+  - Versions of different customers are unrelated.
+visible_test_instructions: Versions can have gaps. Do not wait for missing versions.
+allowed_paths: [src/]
+evaluation:
+  command: [pytest, tests/target]
+  regression_command: [pytest, tests/regression]
+  timeout_seconds: 30

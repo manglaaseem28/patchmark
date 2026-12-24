@@ -40,7 +40,8 @@ def get_version(session: Session, slug: str, version: int | None = None) -> Benc
         query = query.where(BenchmarkTaskVersion.version == version)
     found = session.scalar(query)
     if found is None:
-        raise NotFoundError(f"task {slug!r} has no version {version or 'yet'}")
+        get_task(session, slug)  # Says so if the task itself is what is missing.
+        raise NotFoundError(f"task {slug!r} has no version {version}")
     return found
 
 

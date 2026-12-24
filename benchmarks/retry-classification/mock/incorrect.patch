@@ -1,0 +1,19 @@
+diff --git a/src/payments/retry.py b/src/payments/retry.py
+--- a/src/payments/retry.py
++++ b/src/payments/retry.py
+@@ -15,9 +15,13 @@
+     policy: RetryPolicy = RetryPolicy(),
+     sleep: Callable[[float], None] = time.sleep,
+ ) -> T:
+-    """Call `operation` until it succeeds."""
++    """Call `operation`, retrying temporary errors a limited number of times."""
++    attempt = 1
+     while True:
+         try:
+             return operation()
+         except Exception:
+-            sleep(policy.base_delay)
++            if attempt >= policy.max_attempts:
++                raise
++            sleep(min(policy.max_delay, policy.base_delay * 2 ** (attempt - 1)))
++            attempt += 1

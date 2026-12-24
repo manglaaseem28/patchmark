@@ -1,0 +1,31 @@
+id: retry-classification
+name: Stop retrying permanent errors
+language: python
+difficulty: easy
+category: error_handling
+version: 1
+tags: [retries, resilience]
+description: >
+  Fix a retry helper that retries every error forever, including errors that can
+  never succeed.
+problem_statement: |
+  `call_with_retry` is used around calls to a payment gateway. It retries every
+  exception without a limit. A rejected card is therefore retried forever, and a
+  long outage blocks the caller indefinitely.
+
+  Retry only errors that can go away on their own, and give up after
+  `policy.max_attempts` calls in total.
+expected_behavior: |
+  - `TransientError` and its subclasses are retried with exponential backoff: the
+    waits are `base_delay`, `2 * base_delay`, `4 * base_delay`, and so on, each
+    capped at `max_delay`.
+  - Any other exception is raised immediately, without waiting.
+  - The operation is called at most `max_attempts` times. When the last attempt
+    fails, its exception is raised without waiting again.
+  - A successful result is returned as soon as it is available.
+visible_test_instructions: Always wait through the `sleep` argument, never `time.sleep` directly.
+allowed_paths: [src/]
+evaluation:
+  command: [pytest, tests/target]
+  regression_command: [pytest, tests/regression]
+  timeout_seconds: 30

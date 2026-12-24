@@ -1,0 +1,30 @@
+id: inventory-reservation
+name: Fix overselling under concurrent reservations
+language: python
+difficulty: hard
+category: concurrency
+version: 1
+tags: [concurrency, race-condition]
+description: >
+  Fix a check-then-act race that lets concurrent reservations take stock below zero.
+problem_statement: |
+  `ReservationService.reserve` reads the stock level, checks it, and writes the new
+  level. When several threads reserve the same product at once they can all read
+  the same level, so more units are sold than exist.
+
+  Make reservations correct when many threads use one `ReservationService`.
+
+  `StockStore` stands in for a remote database. Each of its methods is atomic, but
+  every call takes time, and other processes may change the stock as well.
+expected_behavior: |
+  - The total quantity reserved never exceeds the available stock.
+  - Stock never becomes negative and no successful reservation is lost.
+  - `OutOfStockError` is raised only when there really is too little stock left,
+    not because another thread was faster.
+  - `release` is equally safe when called concurrently.
+visible_test_instructions: Do not change `StockStore`. The tests use their own instance of it.
+allowed_paths: [src/inventory/service.py]
+evaluation:
+  command: [pytest, tests/target]
+  regression_command: [pytest, tests/regression]
+  timeout_seconds: 60

@@ -1,0 +1,31 @@
+id: duplicate-event-processing
+name: Prevent duplicate event processing
+language: python
+difficulty: medium
+category: concurrency
+version: 1
+tags: [events, idempotency]
+description: >
+  Make an event handler idempotent under at-least-once delivery without losing
+  events whose first delivery failed.
+problem_statement: |
+  `ShipmentHandler` books a shipment for every `order.paid` event it receives. The
+  message broker delivers each event at least once, so the same event sometimes
+  arrives again and the customer gets two shipments.
+
+  Make the handler safe to call repeatedly with the same event.
+
+  The broker also redelivers an event when `handle` raises. If the carrier is
+  unavailable during the first delivery, the redelivery must still book the shipment.
+expected_behavior: |
+  - Handling the same event more than once books exactly one shipment.
+  - Two different events for the same order each book a shipment, because an order
+    can be paid and shipped in parts.
+  - An event whose handling raised is processed normally when it is redelivered.
+  - Errors from the carrier still propagate to the caller.
+visible_test_instructions: The public interface of `ShipmentHandler` must not change.
+allowed_paths: [src/]
+evaluation:
+  command: [pytest, tests/target]
+  regression_command: [pytest, tests/regression]
+  timeout_seconds: 30
