@@ -11,15 +11,15 @@ Run the tests. Compare correctness, speed and cost over repeated runs.
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB.svg)
 ![Status: early development](https://img.shields.io/badge/status-early%20development-orange.svg)
 
-[Why](#why) · [How it works](#how-it-works) · [Status](#status) · [Quick start](#quick-start) · [Design](#design-decisions)
+[Why](#why) · [How it works](#how-it-works) · [Status](#status) · [Quick start](#quick-start) · [Usage](#usage) · [Design](#design-decisions)
 
 </div>
 
 ---
 
 > [!NOTE]
-> Patchmark is under active development. The benchmark engine works end to end, but
-> there is no command-line tool or dashboard to drive it yet. See [Status](#status).
+> Patchmark is under active development. Benchmarks run end to end from the command
+> line. The web dashboard is not built yet. See [Status](#status).
 
 ## Why
 
@@ -68,44 +68,147 @@ flowchart LR
 
 | Component | State |
 |---|---|
-| Database schema and migrations | ✅ Working |
-| Task format and validation | ✅ Working |
-| Patch parsing and path rules | ✅ Working |
-| Docker sandbox and test evaluation | ✅ Working |
-| Run orchestration, retries and recovery | ✅ Working |
+| Task format and five built-in tasks | ✅ Working |
+| Patch validation and Docker sandbox | ✅ Working |
+| Run orchestration, retries and crash recovery | ✅ Working |
+| Command line, reports and export | ✅ Working |
 | Mock provider (no API key needed) | ✅ Working |
 | Anthropic and OpenAI providers | 🧪 Tested against a simulated API only |
-| REST API and command-line tool | 📋 Planned |
-| Web dashboard and blind comparison | 📋 Planned |
-| Built-in benchmark tasks | 📋 Planned |
+| REST API, web dashboard, blind comparison | 📋 Planned |
+
+The [roadmap](docs/roadmap.md) lists what comes next and the known gaps.
 
 ## Quick start
 
-You need Python 3.12+, [uv](https://docs.astral.sh/uv/) and Docker.
+You need Python 3.12+, Docker and `make`. If [uv](https://docs.astral.sh/uv/) is not
+installed, `make setup` puts a private copy in `.tools/`.
 
 ```bash
 git clone https://github.com/manglaaseem28/patchmark.git
 cd patchmark
-docker compose up -d --wait     # PostgreSQL on 5433, Redis on 6380
-docker build -t patchmark-sandbox-python:3.13 sandbox
-
-cd backend
-uv sync                         # install dependencies
-uv run alembic upgrade head     # create the database schema
-uv run pytest                   # run all tests, including real containers
-uv run pytest -m "not docker"   # skip the tests that start containers
+make setup            # install dependencies
+make infra            # start PostgreSQL (port 5433) and Redis (port 6380)
+make sandbox-build    # build the image that runs generated code
+make migrate          # create the database schema
+make seed             # add the built-in tasks and mock models
+make worker           # keep this running
 ```
 
-The ports differ from the PostgreSQL and Redis defaults so Patchmark can run next
-to databases you already have.
+In a second terminal, start a benchmark. No API key is needed:
+
+```bash
+cd patchmark && source backend/.venv/bin/activate
+patchmark run --task duplicate-event-processing \
+  --model mock-success --model mock-mixed --runs 4 --wait
+```
+
+Real output from a fresh install, with some rows left out:
+
+```text
+Benchmark c2a44138-aabe-40d9-a044-002f78ac25f3: 8 runs
+Prevent duplicate event processing v1 — completed
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Metric                      ┃ mock-success (simulated) ┃ mock-mixed (simulated)   ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ Finished runs               │ 4 of 4                   │ 4 of 4                   │
+│ Excluded runs               │ 0                        │ 0                        │
+│ Success rate                │ 100% (51%–100%), n=4     │ 50% (15%–85%), n=4       │
+│ Regression rate             │ 0% (0%–49%), n=4         │ 0% (0%–49%), n=4         │
+│ Mean tokens                 │ 1,043, n=4               │ 1,000, n=4               │
+│ Cost per success (estimate) │ unknown                  │ unknown                  │
+│ Outcomes                    │ passed 4                 │ passed 2, tests_failed 2 │
+└─────────────────────────────┴──────────────────────────┴──────────────────────────┘
+```
+
+These models are simulated: they replay stored patches, and `mock-mixed` gets every
+second run wrong on purpose. Note the wide ranges: four runs are not enough to tell
+50% from 100%.
+
+If something does not work, run `make doctor`.
+
+## Usage
+
+### Look closer
+
+```console
+$ patchmark benchmark status c2a44138
+Prevent duplicate event processing v1 — completed
+8 completed
+┏━━━━━━━━━━━━━━┳━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
+┃ Model        ┃ Run ┃ Status    ┃ Outcome      ┃ Attempts ┃ Detail        ┃
+┡━━━━━━━━━━━━━━╇━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
+│ mock-mixed   │ 1   │ completed │ passed       │ 1        │ -             │
+│ mock-mixed   │ 2   │ completed │ tests_failed │ 1        │ 1 of 4 failed │
+│ mock-mixed   │ 3   │ completed │ passed       │ 1        │ -             │
+│ mock-mixed   │ 4   │ completed │ tests_failed │ 1        │ 1 of 4 failed │
+│ mock-success │ 1   │ completed │ passed       │ 1        │ -             │
+│ mock-success │ 2   │ completed │ passed       │ 1        │ -             │
+│ mock-success │ 3   │ completed │ passed       │ 1        │ -             │
+│ mock-success │ 4   │ completed │ passed       │ 1        │ -             │
+└──────────────┴─────┴───────────┴──────────────┴──────────┴───────────────┘
+```
+
+`completed` means the tests ran to a verdict. The outcome says whether they passed.
+
+### Commands
+
+| Command | Purpose |
+|---|---|
+| `patchmark run` | Start a benchmark; repeat `--model` to compare |
+| `patchmark benchmark list`, `status`, `cancel` | Follow and control benchmarks |
+| `patchmark report ID --format markdown` | Compare models, ready to paste |
+| `patchmark export ID --format json` | Every run with its patch, usage and results; also `csv` |
+| `patchmark tasks list`, `import`, `verify` | Manage [benchmark tasks](docs/benchmark-tasks.md) |
+| `patchmark models list`, `add` | Manage model configurations |
+| `patchmark prices list`, `set` | Manage the prices behind cost estimates |
+| `patchmark doctor` | Check the environment |
+
+Add `--help` to any command for its options.
+
+### Built-in tasks
+
+| Task | The bug |
+|---|---|
+| `duplicate-event-processing` | A redelivered event books a second shipment |
+| `retry-classification` | Declined cards are retried forever |
+| `inventory-reservation` | Concurrent reservations sell more than is in stock |
+| `pagination` | Orders with equal timestamps go missing between pages |
+| `event-ordering` | A late event overwrites newer data or revives a deleted customer |
+
+`patchmark tasks verify` proves that each task's tests reject the original code and a
+plausible wrong fix, and accept the reference fix.
+
+### Real models
+
+> [!WARNING]
+> Real models cost money, and these adapters have not been run against the live APIs
+> yet. Start with one run and a budget.
+
+Copy `.env.example` to `.env`, add your key and restart the worker. Then add a model
+and its current price, in USD per million tokens, from the provider's price list:
+
+```bash
+patchmark models add my-model --provider anthropic --model MODEL_ID
+patchmark prices set MODEL_ID --provider anthropic --input PRICE --output PRICE
+patchmark run --task pagination --model my-model --runs 1 --budget 1 --wait
+```
+
+A budget stops new requests before the estimated cost can exceed it. Without a price,
+the cost is shown as unknown and no budget can be set.
+
+### What the numbers mean
+
+The success rate leaves out runs that say nothing about the model, such as provider
+outages, and reports how many there were. Definitions and limitations are in the
+[evaluation methodology](docs/evaluation-methodology.md).
 
 ## Technology
 
 | Layer | Tools |
 |---|---|
-| Backend | Python, FastAPI, SQLAlchemy, Pydantic, Alembic |
+| Backend | Python, SQLAlchemy, Pydantic, Alembic, Typer |
 | Jobs and storage | Celery, Redis, PostgreSQL |
-| Frontend (planned) | React, TypeScript, Vite, Material UI |
+| Planned | FastAPI, React, TypeScript, Material UI |
 | Isolation | Docker |
 | Quality | Pytest, Ruff, MyPy (strict) |
 
@@ -116,8 +219,9 @@ backend/
   patchmark/     Application package
   migrations/    Database migrations
   tests/         Test suite
+benchmarks/      Built-in tasks
 sandbox/         Evaluation image and the runner inside it
-docs/decisions/  Why things are built the way they are
+docs/            Methodology, task format, providers, roadmap, decisions
 ```
 
 ## Design decisions
@@ -132,6 +236,17 @@ places to start:
 - [Success rate counts only what the model is responsible for](docs/decisions/0007-outcome-attribution.md)
 
 [See all decisions →](docs/decisions/README.md)
+
+## Development
+
+```bash
+make test         # all tests, including real containers
+make test-fast    # skip the tests that start containers
+make lint         # formatting, lint rules and types
+```
+
+Conventions are in [AGENTS.md](AGENTS.md). To add a model provider, see
+[provider adapters](docs/provider-adapters.md).
 
 ## Security
 
