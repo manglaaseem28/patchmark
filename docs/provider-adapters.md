@@ -50,4 +50,4 @@ another model's work.
    `ProviderSecrets` in `core/config.py`.
 4. Extend `tests/unit/test_providers.py`; the error-mapping tests are parametrised
    by provider.
-5. Call `seed_providers()` to add its database row.
+5. Run `make seed` to add its database row. It is safe to repeat.

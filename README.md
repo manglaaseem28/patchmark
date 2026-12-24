@@ -208,9 +208,9 @@ outages, and reports how many there were. Definitions and limitations are in the
 |---|---|
 | Backend | Python, SQLAlchemy, Pydantic, Alembic, Typer |
 | Jobs and storage | Celery, Redis, PostgreSQL |
-| Planned | FastAPI, React, TypeScript, Material UI |
 | Isolation | Docker |
 | Quality | Pytest, Ruff, MyPy (strict) |
+| Planned | FastAPI, React, TypeScript, Material UI |
 
 ## Project layout
 
