@@ -19,7 +19,9 @@ from patchmark.cli.output import console, errors
 from patchmark.core import database
 from patchmark.core.config import Settings, get_settings
 from patchmark.core.database import SessionFactory, build_session_factory
+from patchmark.core.errors import InvalidRequestError
 from patchmark.models.enums import BenchmarkStatus
+from patchmark.services.model_configs import create_model
 from patchmark.workers import celery_app
 
 Cli = Callable[..., Result]
@@ -144,6 +146,7 @@ def test_changed_task_needs_a_new_version(cli: Cli, tmp_path: Path) -> None:
         (["run", "--task", "set-x@7", "--model", "mock-success"], "no version 7"),
         (["run", "--task", "set-x", "--model", "nope"], "does not exist"),
         (["run", "--task", "set-x", "--model", "mock-success", "--budget", "1"], "needs a price"),
+        (["run", "--task", "set-x", "--model", "mock-success", "--budget", "0"], "more than zero"),
         (["report", "zzzz"], "first 4 characters"),
         (["report", "ffffffff"], "no benchmark starts with"),
         (
@@ -156,6 +159,11 @@ def test_mistakes_get_a_short_message(cli: Cli, args: list[str], message: str) -
     result = cli(*args, code=1)
     assert message in result.output
     assert "Traceback" not in result.output
+
+
+def test_adding_a_model_before_seeding_says_what_to_do(sessions: SessionFactory) -> None:
+    with sessions.begin() as session, pytest.raises(InvalidRequestError, match="make seed"):
+        create_model(session, name="m", provider="openai", model="x", max_output_tokens=1)
 
 
 def test_add_model(cli: Cli, harness: Harness) -> None:

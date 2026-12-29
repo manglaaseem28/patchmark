@@ -61,6 +61,9 @@ def create_benchmark(
     if version.task.archived_at:
         raise InvalidRequestError("the task is archived")
 
+    if budget_usd is not None and budget_usd <= 0:
+        raise InvalidRequestError("the budget must be more than zero")
+
     snapshots = [_snapshot(model, settings, max_output_tokens, temperature) for model in models]
     if budget_usd is not None:
         _require_prices(session, snapshots)

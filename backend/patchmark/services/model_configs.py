@@ -79,9 +79,11 @@ def create_model(
     provider_settings = check_parameters(provider, model, temperature, provider_settings or {})
     if session.scalar(select(ModelConfiguration.id).where(ModelConfiguration.name == name)):
         raise ConflictError(f"model configuration {name!r} already exists")
-    provider_row = session.scalars(
+    provider_row = session.scalar(
         select(ProviderConfiguration).where(ProviderConfiguration.name == provider)
-    ).one()
+    )
+    if provider_row is None:
+        raise InvalidRequestError(f"provider {provider!r} is not set up; run `make seed`")
     configuration = ModelConfiguration(
         name=name,
         provider=provider_row,

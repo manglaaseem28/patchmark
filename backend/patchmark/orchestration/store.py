@@ -400,8 +400,12 @@ class RunStore:
 
 
 def _lock_benchmark(session: Session, benchmark_id: UUID) -> Benchmark:
+    # The caller may have loaded the row before it was locked, so read it again.
     return session.scalars(
-        select(Benchmark).where(Benchmark.id == benchmark_id).with_for_update()
+        select(Benchmark)
+        .where(Benchmark.id == benchmark_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).one()
 
 

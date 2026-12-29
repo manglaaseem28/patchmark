@@ -10,7 +10,7 @@ from support import HIDDEN_TEST, SUCCESS, Harness, task_content
 from patchmark.core.config import Settings
 from patchmark.core.database import SessionFactory
 from patchmark.core.errors import InvalidRequestError
-from patchmark.models import BenchmarkRun, EvaluationResult, GeneratedArtifact
+from patchmark.models import Benchmark, BenchmarkRun, EvaluationResult, GeneratedArtifact
 from patchmark.models.enums import AttemptStatus, BenchmarkStatus, Outcome, RunStatus
 from patchmark.orchestration.recovery import reconcile
 from patchmark.sandbox.base import SandboxInfrastructureError, SandboxResult, SandboxStatus
@@ -214,3 +214,13 @@ def test_new_versions_leave_old_ones_alone(harness: Harness) -> None:
     with harness.sessions() as session:
         assert tasks.get_version(session, "set-x").version == 2
         assert tasks.get_version(session, "set-x", 1).problem_statement == "x should be 2"
+
+
+def test_cancelling_does_not_reopen_a_benchmark_that_just_finished(harness: Harness) -> None:
+    benchmark_id = harness.create("mock-success")
+    with harness.sessions.begin() as session:
+        stale = session.get_one(Benchmark, benchmark_id)
+        assert stale.status is BenchmarkStatus.PENDING
+        harness.drain()  # Finishes in other sessions, after this one read the row.
+        harness.store.cancel(session, benchmark_id)
+    assert harness.benchmark(benchmark_id).status is BenchmarkStatus.COMPLETED
