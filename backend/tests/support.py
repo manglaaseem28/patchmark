@@ -95,13 +95,13 @@ class Harness:
         self.queue: list[tuple[UUID, float]] = []
         self.queue_down = False
         self.store = RunStore(sessions, settings)
-        self.dispatcher = Dispatcher(sessions, self._send)
+        self.dispatcher = Dispatcher(sessions, self.send)
         self.providers = ProviderRegistry(ProviderSecrets(_env_file=None))
         with sessions.begin() as session:
             model_configs.seed_providers(session, settings)
             tasks.create_task(session, "set-x", task_metadata(), task_content())
 
-    def _send(self, run_id: UUID, delay: float) -> None:
+    def send(self, run_id: UUID, delay: float) -> None:
         if self.queue_down:
             raise ConnectionError("redis is down")
         self.queue.append((run_id, delay))

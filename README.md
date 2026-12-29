@@ -20,7 +20,7 @@ Run the tests. Compare correctness, speed and cost over repeated runs.
 
 > [!NOTE]
 > Patchmark is under active development. Benchmarks run end to end from the command
-> line and produce a results page. No real models have been measured yet. See
+> line or the REST API and produce a results page. No real models have been measured yet. See
 > [Status](#status).
 
 ![A results page: success rates with their uncertainty, and one square for every run](docs/images/results-page.png)
@@ -79,9 +79,10 @@ flowchart LR
 | Run orchestration, retries and crash recovery | ✅ Working |
 | Command line, reports and export | ✅ Working |
 | Results page for sharing | ✅ Working |
+| REST API | ✅ Working |
 | Mock provider (no API key needed) | ✅ Working |
 | Anthropic and OpenAI providers | 🧪 Tested against a simulated API only |
-| REST API, web dashboard, blind comparison | 📋 Planned |
+| Web dashboard, blind comparison | 📋 Planned |
 
 The [roadmap](docs/roadmap.md) lists what comes next and the known gaps.
 
@@ -183,6 +184,32 @@ simulated models.
 
 Add `--help` to any command for its options.
 
+### REST API
+
+`make api` serves the same features at `http://127.0.0.1:8000`, with interactive
+documentation at [`/docs`](http://127.0.0.1:8000/docs). Keep the worker running too.
+
+```bash
+curl http://127.0.0.1:8000/api/v1/benchmarks \
+  --header "Content-Type: application/json" \
+  --header "Idempotency-Key: my-first-benchmark" \
+  --data '{"task": "pagination", "models": ["mock-success"], "runs_per_model": 2}'
+```
+
+The reply contains the benchmark's `id`. Sending the same `Idempotency-Key` again
+returns the same benchmark, so a repeated request never pays twice.
+
+| Path under `/api/v1` | Purpose |
+|---|---|
+| `/tasks`, `/tasks/{id}/versions` | Read, add, describe and archive tasks |
+| `/providers`, `/models`, `/prices` | Models and the prices behind cost estimates |
+| `/benchmarks`, `/benchmarks/{id}/cancel` | Start, follow and cancel benchmarks |
+| `/benchmarks/{id}` with `/summary`, `/runs` or `/export` | Compare models; read or download every run |
+| `/runs/{id}`, also with `/artifacts` or `/evaluation` | One run: attempts, patch and test output |
+| `/metrics`, `/system/status` | What the numbers mean; worker and queue state |
+
+The API has no login and is meant for your own machine only.
+
 ### Built-in tasks
 
 | Task | The bug |
@@ -224,11 +251,11 @@ outages, and reports how many there were. Definitions and limitations are in the
 
 | Layer | Tools |
 |---|---|
-| Backend | Python, SQLAlchemy, Pydantic, Alembic, Typer |
+| Backend | Python, FastAPI, SQLAlchemy, Pydantic, Alembic, Typer |
 | Jobs and storage | Celery, Redis, PostgreSQL |
 | Isolation | Docker |
 | Quality | Pytest, Ruff, MyPy (strict) |
-| Planned | FastAPI, React, TypeScript, Material UI |
+| Planned | React, TypeScript, Material UI |
 
 ## Project layout
 
@@ -252,6 +279,7 @@ places to start:
 - [Model patches are parsed, validated and re-serialised](docs/decisions/0005-canonical-patches.md)
 - [The sandbox gets no mounts and no network](docs/decisions/0006-sandbox-without-mounts.md)
 - [Success rate counts only what the model is responsible for](docs/decisions/0007-outcome-attribution.md)
+- [The API is local and has no login](docs/decisions/0008-local-api-without-login.md)
 
 [See all decisions →](docs/decisions/README.md)
 

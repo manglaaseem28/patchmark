@@ -9,6 +9,7 @@
 - [x] Metrics with sample sizes and confidence intervals
 - [x] Command line: run, status, cancel, report, export, doctor, verify
 - [x] Results page that compares models over several benchmarks
+- [x] REST API for tasks, models, prices, benchmarks, runs and export
 - [x] Continuous integration on Python 3.12 and 3.13, including the container tests
 - [x] `CONTRIBUTING.md` and `SECURITY.md`
 
@@ -22,9 +23,6 @@
 
 ## Then: finish the first release
 
-- [ ] **REST API** under `/api/v1`: tasks, models, prices, benchmarks, runs, export,
-      `/health` and `/ready`. Build it on the existing services. It must not import
-      Docker or provider code; `tests/unit/test_architecture.py` checks this.
 - [ ] **Dashboard** in React and TypeScript: overview, tasks, new benchmark, results,
       run details with the patch and logs, settings.
 - [ ] **Blind comparison.** The tables exist (`comparisons`, `human_preferences`), but
@@ -37,7 +35,8 @@
       after it returns.
 - [ ] If a worker dies, its run waits for the lease to expire before it restarts: up
       to six minutes during a model request with the default settings.
-- [ ] Tasks can only be archived by editing the database.
+- [ ] Tasks can be archived through the API, but not from the command line. Models
+      cannot be archived yet.
 - [ ] The sandbox image is not pinned by digest. Each result records the image ID.
 
 ## Later

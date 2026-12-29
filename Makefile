@@ -1,11 +1,12 @@
 # Uses uv from PATH, or a private copy in .tools/ so nothing is installed globally.
 UV := $(shell command -v uv 2>/dev/null || echo $(CURDIR)/.tools/bin/uv)
 PYTHON ?= python3
+PORT ?= 8000
 RUN := cd backend && $(UV) run
 CLI := $(RUN) patchmark
 
 .DEFAULT_GOAL := help
-.PHONY: help setup infra infra-stop migrate sandbox-build seed worker doctor verify-tasks demo test test-fast test-docker lint format
+.PHONY: help setup infra infra-stop migrate sandbox-build seed worker api doctor verify-tasks demo test test-fast test-docker lint format
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -35,6 +36,10 @@ seed: ## Add built-in tasks and mock models
 worker: ## Run the worker that executes benchmarks (keep it running)
 	cd backend && PATCHMARK_LOG_FORMAT=console $(UV) run celery --app patchmark.workers.celery_app worker \
 		--beat --schedule .celerybeat-schedule --concurrency 2 --loglevel info
+
+api: ## Run the REST API; its documentation is at http://127.0.0.1:8000/docs
+	cd backend && PATCHMARK_LOG_FORMAT=console $(UV) run uvicorn --factory patchmark.api.app:build \
+		--host 127.0.0.1 --port $(PORT) --no-access-log
 
 doctor: ## Check the local environment
 	@$(CLI) doctor

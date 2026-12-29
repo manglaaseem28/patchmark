@@ -37,7 +37,7 @@ def cli(harness: Harness, engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Cl
     factory = build_session_factory(engine)
     monkeypatch.setattr(database, "get_session_factory", lambda: factory)
     monkeypatch.setattr("patchmark.cli.main.get_session_factory", lambda: factory)
-    monkeypatch.setattr(celery_app, "send_run", harness._send)
+    monkeypatch.setattr(celery_app, "send_run", harness.send)
     # Rich reads COLUMNS once, on import, so setting it here would be too late.
     for stream in (console, errors):
         monkeypatch.setattr(stream, "width", 200)

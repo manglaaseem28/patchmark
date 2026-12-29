@@ -7,7 +7,7 @@ do next.
 
 ## Architecture
 
-One Python package, `backend/patchmark`, used by the CLI and the Celery worker.
+One Python package, `backend/patchmark`, used by the API, the CLI and the Celery worker.
 
 | Package | Responsibility |
 |---|---|
@@ -18,7 +18,7 @@ One Python package, `backend/patchmark`, used by the CLI and the Celery worker.
 | `patches`, `sandbox`, `evaluators` | Validate, execute and judge a patch |
 | `analytics` | Metric definitions and statistics |
 | `reports` | Wording and the results page. Escape model output: it is untrusted |
-| `cli`, `workers` | Entry points. No business rules |
+| `api`, `cli`, `workers` | Entry points. No business rules. `api` must not import Docker or provider SDKs |
 
 Read [docs/decisions](docs/decisions/README.md) before changing orchestration, patch
 handling or the sandbox. Record significant new decisions there.
