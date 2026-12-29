@@ -1,14 +1,18 @@
 """Benchmark tasks and their immutable versions."""
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import ValidationError
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session, load_only
 
+from patchmark.core.database import count
 from patchmark.core.errors import ConflictError, InvalidRequestError, NotFoundError
 from patchmark.models import BenchmarkTask, BenchmarkTaskVersion
+from patchmark.models.base import utcnow
+from patchmark.models.enums import Category, Difficulty
 from patchmark.schemas.manifest import (
     TaskDefinition,
     TaskManifest,
@@ -18,6 +22,71 @@ from patchmark.schemas.manifest import (
 )
 
 _IGNORED_PARTS = {"__pycache__", ".pytest_cache", ".DS_Store"}
+
+
+def list_tasks(
+    session: Session,
+    *,
+    search: str | None = None,
+    language: str | None = None,
+    difficulty: Difficulty | None = None,
+    category: Category | None = None,
+    archived: bool = False,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[tuple[BenchmarkTask, int]], int]:
+    """A page of tasks with their latest version number, and the total."""
+    archived_at = BenchmarkTask.archived_at
+    query = (
+        select(BenchmarkTask, func.max(BenchmarkTaskVersion.version))
+        .join(BenchmarkTaskVersion)
+        .where(archived_at.is_not(None) if archived else archived_at.is_(None))
+        .group_by(BenchmarkTask.id)
+        .order_by(BenchmarkTask.slug)
+    )
+    if search:
+        fields = (BenchmarkTask.slug, BenchmarkTask.name, BenchmarkTask.description)
+        query = query.where(or_(*(field.icontains(search, autoescape=True) for field in fields)))
+    for column, value in (
+        (BenchmarkTask.language, language),
+        (BenchmarkTask.difficulty, difficulty),
+        (BenchmarkTask.category, category),
+    ):
+        if value is not None:
+            query = query.where(column == value)
+    rows = session.execute(query.limit(limit).offset(offset))
+    return [(task, latest) for task, latest in rows], count(session, query)
+
+
+def list_versions(session: Session, slug: str) -> list[BenchmarkTaskVersion]:
+    """Every version, newest first, without loading the files."""
+    columns = (
+        BenchmarkTaskVersion.version,
+        BenchmarkTaskVersion.checksum,
+        BenchmarkTaskVersion.source_reference,
+        BenchmarkTaskVersion.created_at,
+    )
+    return list(
+        session.scalars(
+            select(BenchmarkTaskVersion)
+            .where(BenchmarkTaskVersion.task_id == get_task(session, slug).id)
+            .order_by(BenchmarkTaskVersion.version.desc())
+            .options(load_only(*columns))
+        )
+    )
+
+
+def update_task(
+    session: Session, slug: str, changes: dict[str, Any], archived: bool | None = None
+) -> BenchmarkTask:
+    """Change how a task is described. What is evaluated only changes in a new version."""
+    task = get_task(session, slug)
+    for field, value in changes.items():
+        setattr(task, field, value)
+    if archived is not None and archived != (task.archived_at is not None):
+        task.archived_at = utcnow() if archived else None
+    session.flush()
+    return task
 
 
 def get_task(session: Session, slug: str) -> BenchmarkTask:

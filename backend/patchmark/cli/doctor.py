@@ -6,21 +6,15 @@ from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
 
-import redis
-from alembic.config import Config
-from alembic.runtime.migration import MigrationContext
-from alembic.script import ScriptDirectory
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from patchmark.core.config import REPO_ROOT, ProviderSecrets, Settings
-from patchmark.core.database import get_engine, session_scope
-from patchmark.models import ComponentStatus
-from patchmark.models.base import utcnow
+from patchmark.core.config import ProviderSecrets, Settings
+from patchmark.core.database import get_session_factory, session_scope
 from patchmark.providers.catalog import PROVIDERS
 from patchmark.providers.registry import ProviderRegistry
 from patchmark.sandbox.base import SandboxInfrastructureError
 from patchmark.sandbox.docker import DockerSandbox
+from patchmark.services import system
 
 
 class Level(StrEnum):
@@ -55,21 +49,18 @@ def run_checks(settings: Settings) -> list[Finding]:
 
 
 def _database(settings: Settings) -> Finding:
-    script = ScriptDirectory.from_config(Config(REPO_ROOT / "backend" / "alembic.ini"))
-    try:
-        with get_engine().connect() as connection:
-            current = MigrationContext.configure(connection).get_current_revision()
-    except SQLAlchemyError:
-        return Finding(Level.PROBLEM, "PostgreSQL", "not reachable; run `make infra`")
-    if current != script.get_current_head():
-        return Finding(Level.PROBLEM, "PostgreSQL", "schema is out of date; run `make migrate`")
-    return Finding(Level.OK, "PostgreSQL", f"reachable, schema {current}")
+    with get_session_factory()() as session:
+        state = system.database_state(session)
+    match state:
+        case system.DatabaseState.UNREACHABLE:
+            return Finding(Level.PROBLEM, "PostgreSQL", "not reachable; run `make infra`")
+        case system.DatabaseState.OUTDATED:
+            return Finding(Level.PROBLEM, "PostgreSQL", "schema is out of date; run `make migrate`")
+    return Finding(Level.OK, "PostgreSQL", f"reachable, schema {system.expected_schema()}")
 
 
 def _redis(settings: Settings) -> Finding:
-    try:
-        redis.Redis.from_url(settings.redis_url, socket_connect_timeout=2).ping()
-    except redis.RedisError:
+    if not system.queue_reachable(settings):
         return Finding(Level.PROBLEM, "Redis", "not reachable; run `make infra`")
     return Finding(Level.OK, "Redis", "reachable")
 
@@ -93,18 +84,12 @@ def _docker(settings: Settings) -> Finding:
 def _worker(settings: Settings) -> Finding:
     try:
         with session_scope() as session:
-            reported = session.scalar(
-                select(ComponentStatus.reported_at).where(ComponentStatus.component == "worker")
-            )
+            running = system.worker_report(session, settings).running
     except SQLAlchemyError:
         return Finding(Level.WARNING, "Worker", "unknown; the database is not ready")
-    if reported is None or utcnow() - reported > worker_silence_limit(settings):
+    if not running:
         return Finding(Level.WARNING, "Worker", "not running; start it with `make worker`")
     return Finding(Level.OK, "Worker", "running")
-
-
-def worker_silence_limit(settings: Settings) -> timedelta:
-    return timedelta(seconds=3 * settings.status_interval_seconds)
 
 
 _CHECKS: list[Callable[[Settings], Finding]] = [_database, _redis, _docker, _worker]

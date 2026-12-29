@@ -323,7 +323,7 @@ def run(
 
 
 def _wait(benchmark_id: str) -> None:
-    from patchmark.cli.doctor import worker_silence_limit
+    from patchmark.services.system import worker_silence_limit
 
     # A worker reports within this time, so silence after it means none is running.
     warn_at = time.monotonic() + worker_silence_limit(get_settings()).total_seconds()

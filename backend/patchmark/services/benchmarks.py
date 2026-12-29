@@ -1,22 +1,25 @@
-"""Creating benchmarks."""
+"""Creating and finding benchmarks."""
 
 import hashlib
 from collections.abc import Sequence
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, defer, joinedload
 
 from patchmark.core.config import Settings
+from patchmark.core.database import count
 from patchmark.core.errors import InvalidRequestError, NotFoundError
 from patchmark.models import (
     Benchmark,
     BenchmarkRun,
+    BenchmarkTask,
     BenchmarkTaskVersion,
     ModelConfiguration,
 )
 from patchmark.models.base import utcnow
+from patchmark.models.enums import BenchmarkStatus
 from patchmark.orchestration.pricing import current_price
 from patchmark.orchestration.prompts import SYSTEM_PROMPT, TEMPLATE_VERSION, render_prompt
 from patchmark.schemas.model_snapshot import ModelSnapshot
@@ -28,6 +31,40 @@ def get_benchmark(session: Session, benchmark_id: UUID) -> Benchmark:
     if benchmark is None:
         raise NotFoundError(f"benchmark {benchmark_id} does not exist")
     return benchmark
+
+
+def list_benchmarks(
+    session: Session,
+    *,
+    status: BenchmarkStatus | None = None,
+    task: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[Benchmark], int]:
+    """A page of benchmarks, newest first, and the total."""
+    version = joinedload(Benchmark.task_version)
+    query = select(Benchmark).order_by(Benchmark.created_at.desc(), Benchmark.id)
+    if status is not None:
+        query = query.where(Benchmark.status == status)
+    if task is not None:
+        query = query.where(
+            Benchmark.task_version_id.in_(
+                select(BenchmarkTaskVersion.id)
+                .join(BenchmarkTask)
+                .where(BenchmarkTask.slug == task)
+            )
+        )
+    page = (
+        query.limit(limit)
+        .offset(offset)
+        .options(
+            # Leave the prompt and the task's files in the database.
+            defer(Benchmark.user_prompt),
+            version.load_only(BenchmarkTaskVersion.version, BenchmarkTaskVersion.task_id),
+            version.joinedload(BenchmarkTaskVersion.task),
+        )
+    )
+    return list(session.scalars(page)), count(session, query)
 
 
 def create_benchmark(
@@ -47,6 +84,9 @@ def create_benchmark(
     Returns the benchmark and whether it is new; the same idempotency key always
     returns the same benchmark."""
     if idempotency_key:
+        # Two requests with one key take turns, so the second finds the first's benchmark.
+        lock = func.pg_advisory_xact_lock(func.hashtextextended(idempotency_key, 0))
+        session.execute(select(lock))
         existing = session.scalar(
             select(Benchmark).where(Benchmark.idempotency_key == idempotency_key)
         )

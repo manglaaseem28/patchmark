@@ -10,13 +10,15 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session, selectinload
 
 from patchmark.analytics.metrics import MetricValue, RunRecord, compute_metrics
+from patchmark.core.database import count
+from patchmark.core.errors import NotFoundError
 from patchmark.models import Benchmark, BenchmarkRun, ModelAttempt
 from patchmark.models.base import utcnow
-from patchmark.models.enums import ArtifactKind, AttemptStatus, BenchmarkStatus, Outcome
+from patchmark.models.enums import ArtifactKind, AttemptStatus, BenchmarkStatus, Outcome, RunStatus
 from patchmark.orchestration.state_machine import MODEL_ATTRIBUTABLE
 from patchmark.schemas.common import ReadSchema
 
@@ -42,16 +44,43 @@ class BenchmarkSummary(ReadSchema):
     models: list[ModelSummary]
 
 
-def load_runs(session: Session, benchmark_id: UUID) -> list[BenchmarkRun]:
-    return list(
-        session.scalars(
-            select(BenchmarkRun)
-            .where(BenchmarkRun.benchmark_id == benchmark_id)
-            .options(selectinload(BenchmarkRun.attempts), selectinload(BenchmarkRun.evaluation))
-            # Creation order keeps models in the order they were selected.
-            .order_by(BenchmarkRun.run_index, BenchmarkRun.created_at, BenchmarkRun.id)
-        )
+def _runs_query(benchmark_id: UUID) -> Select[BenchmarkRun]:
+    return (
+        select(BenchmarkRun)
+        .where(BenchmarkRun.benchmark_id == benchmark_id)
+        .options(selectinload(BenchmarkRun.attempts), selectinload(BenchmarkRun.evaluation))
+        # Creation order keeps models in the order they were selected.
+        .order_by(BenchmarkRun.run_index, BenchmarkRun.created_at, BenchmarkRun.id)
     )
+
+
+def load_runs(session: Session, benchmark_id: UUID) -> list[BenchmarkRun]:
+    return list(session.scalars(_runs_query(benchmark_id)))
+
+
+def list_runs(
+    session: Session,
+    benchmark_id: UUID,
+    *,
+    status: RunStatus | None = None,
+    outcome: Outcome | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[BenchmarkRun], int]:
+    """A page of runs, and the total."""
+    query = _runs_query(benchmark_id)
+    if status is not None:
+        query = query.where(BenchmarkRun.status == status)
+    if outcome is not None:
+        query = query.where(BenchmarkRun.outcome == outcome)
+    return list(session.scalars(query.limit(limit).offset(offset))), count(session, query)
+
+
+def get_run(session: Session, run_id: UUID) -> BenchmarkRun:
+    run = session.get(BenchmarkRun, run_id)
+    if run is None:
+        raise NotFoundError(f"run {run_id} does not exist")
+    return run
 
 
 def run_record(run: BenchmarkRun) -> RunRecord:
