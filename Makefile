@@ -5,7 +5,7 @@ RUN := cd backend && $(UV) run
 CLI := $(RUN) patchmark
 
 .DEFAULT_GOAL := help
-.PHONY: help setup infra infra-stop migrate sandbox-build seed worker doctor verify-tasks demo test test-fast lint format
+.PHONY: help setup infra infra-stop migrate sandbox-build seed worker doctor verify-tasks demo test test-fast test-docker lint format
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -51,6 +51,9 @@ test: ## Run all tests (needs infra and the sandbox image)
 
 test-fast: ## Run the tests that start no containers
 	$(RUN) pytest --numprocesses auto --dist loadfile -m "not docker"
+
+test-docker: ## Run only the tests that start containers
+	$(RUN) pytest --numprocesses auto --dist loadfile -m docker
 
 lint: ## Check formatting, lint rules and types
 	$(RUN) ruff format --check . && $(UV) run ruff check . && $(UV) run mypy
