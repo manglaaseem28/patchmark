@@ -15,6 +15,7 @@ from support import HIDDEN_TEST, Harness
 from typer.testing import CliRunner
 
 from patchmark.cli.main import app
+from patchmark.cli.output import console, errors
 from patchmark.core import database
 from patchmark.core.config import Settings, get_settings
 from patchmark.core.database import SessionFactory, build_session_factory
@@ -35,7 +36,9 @@ def cli(harness: Harness, engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Cl
     monkeypatch.setattr(database, "get_session_factory", lambda: factory)
     monkeypatch.setattr("patchmark.cli.main.get_session_factory", lambda: factory)
     monkeypatch.setattr(celery_app, "send_run", harness._send)
-    monkeypatch.setenv("COLUMNS", "200")
+    # Rich reads COLUMNS once, on import, so setting it here would be too late.
+    for stream in (console, errors):
+        monkeypatch.setattr(stream, "width", 200)
 
     def invoke(*args: str, code: int = 0) -> Result:
         result = CliRunner().invoke(app, list(args))
