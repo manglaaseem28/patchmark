@@ -1,0 +1,221 @@
+{% set glyph = {"passed": "✓", "failed": "✕", "excluded": "–", "open": "·"} %}
+{% macro percent(value) %}{{ "%.0f"|format(value * 100) }}%{% endmacro %}
+{% macro mark(state) %}<span class="mark {{ state }}" aria-hidden="true">{{ glyph[state] }}</span>{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src '{{ script_hash }}'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9; --surface: #fff; --ink: #191919; --muted: #666; --grid: #e7e7e7;
+  --axis: #c2c2c2; --ring: rgba(11,11,11,.1); --dot: #257de0; --range: #84b9f3;
+  --bad: #dc3c3d; --neutral: #767676;
+  --add: #e4f6e6; --del: #fce8e8; --notice: #fff4d9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --muted: #9c9c9c; --grid: #303030;
+    --axis: #474747; --ring: rgba(255,255,255,.1); --dot: #338ced; --range: #1757ac;
+    --add: #12331a; --del: #3d1b1c; --notice: #362a0d;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 64px; }
+h1 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 6px; }
+h2 { font-size: 18px; margin: 0 0 4px; }
+h3 { font-size: 16px; margin: 0; }
+h4 { font-size: 14px; margin: 18px 0 6px; }
+p { margin: 0; max-width: 72ch; }
+a { color: inherit; text-decoration-color: var(--axis); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.notice { max-width: none; margin-top: 20px; padding: 12px 16px; background: var(--notice); border-radius: 8px; }
+section { margin-top: 24px; padding: 24px; background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 1px var(--ring); }
+.scroll { overflow-x: auto; }
+
+/* Success rate: a dot for the measured share, a line for its 95% range. */
+.rates { display: grid; grid-template-columns: max-content minmax(160px, 1fr) max-content max-content; column-gap: 20px; align-items: center; margin-top: 20px; }
+.rates .row { display: contents; }
+.plot { position: relative; height: 44px; margin: 0 8px; }
+.plot i { position: absolute; inset-block: 0; width: 1px; background: var(--grid); }
+.plot i:first-child { background: var(--axis); }
+.range, .dot { position: absolute; top: 50%; }
+.range { height: 4px; margin-top: -2px; border-radius: 2px; background: var(--range); }
+.dot { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 2px var(--surface); }
+.hit { position: absolute; inset: 0; border-radius: 6px; }
+.rate { font-weight: 600; font-size: 17px; text-align: right; }
+.count, .ticks { font-variant-numeric: tabular-nums; }
+.ticks { position: relative; height: 20px; margin: 0 8px; }
+.ticks span { position: absolute; transform: translateX(-50%); }
+
+table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+th, td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--grid); }
+thead th { border-top: 0; font-weight: 600; }
+tbody th { font-weight: 400; }
+.numbers td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.squares { display: flex; flex-wrap: wrap; gap: 3px; min-width: 104px; }
+.mark { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 5px; color: #fff; font-weight: 700; font-size: 13px; line-height: 1; text-decoration: none; }
+.passed { background: var(--dot); } .failed { background: var(--bad); } .excluded { background: var(--neutral); }
+.open { color: var(--muted); box-shadow: inset 0 0 0 1px var(--axis); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 16px; }
+.legend span:not(.mark) { display: inline-flex; align-items: center; gap: 8px; }
+.legend .mark { width: 18px; height: 18px; font-size: 11px; border-radius: 4px; }
+a.mark:hover, .hit:hover { filter: brightness(1.12); }
+:focus-visible { outline: 2px solid var(--dot); outline-offset: 2px; }
+
+details { border-top: 1px solid var(--grid); }
+summary { display: flex; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "Show patch"; margin-left: auto; color: var(--muted); font-size: 13px; }
+details[open] summary::after { content: "Hide"; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 4px 0 12px; }
+.facts dt { display: inline; color: var(--muted); } .facts dd { display: inline; margin: 0 0 0 6px; }
+pre { margin: 0 0 16px; padding: 12px 0; overflow-x: auto; background: var(--page); border-radius: 8px; font-size: 12.5px; line-height: 1.55; }
+pre span { display: block; min-width: max-content; padding: 0 14px; min-height: 1.55em; }
+.add { background: var(--add); } .del { background: var(--del); } .hunk, .meta { color: var(--muted); }
+p code { font-size: .92em; }
+.problem { white-space: pre-line; margin-top: 8px; }
+.failures { margin-bottom: 10px; }
+#tip { position: fixed; z-index: 1; max-width: 280px; padding: 8px 12px; background: var(--ink); color: var(--surface); border-radius: 6px; font-size: 13px; pointer-events: none; }
+#tip strong, #tip span { display: block; white-space: pre-line; }
+footer { margin-top: 28px; }
+footer li { margin: 4px 0; } footer ul { padding-left: 18px; }
+@media (max-width: 640px) {
+  section { padding: 18px; }
+  .rates { display: block; }
+  .rates .row { display: grid; grid-template-columns: 1fr max-content; align-items: center; }
+  .rates .plot, .rates .ticks { grid-column: 1 / -1; order: 1; }
+  .rates .count { display: none; }
+}
+@media print { section { break-inside: avoid; box-shadow: none; } #tip { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>{{ title }}</h1>
+  <p class="muted">{{ tasks|length }} {{ "task" if tasks|length == 1 else "tasks" }} · {{ models|length }} {{ "model" if models|length == 1 else "models" }} · {{ run_count }} independent runs · {{ generated.day }} {{ generated.strftime("%B %Y") }}</p>
+  {% if any_simulated %}
+  <p class="notice"><strong>{{ "These results are simulated." if all_simulated else "Some of these results are simulated." }}</strong>
+  {{ "The models" if all_simulated else "Models marked “simulated”" }} replay stored patches. They show how Patchmark works, not how a real model performs.</p>
+  {% endif %}
+</header>
+
+<section>
+  <h2>How often each model solved a task</h2>
+  <p class="muted small">The dot is the share of runs that passed every hidden test. The line is the 95% range: where two lines overlap, these runs do not show which model is better.</p>
+  <div class="rates">
+    {% for model in models %}
+    <div class="row">
+      <div class="name"><strong>{{ model.name }}</strong>{% if model.is_simulated %}<div class="muted small">simulated</div>{% elif model.model != model.name %}<div class="muted small">{{ model.model }}</div>{% endif %}</div>
+      <div class="plot">
+        {% for tick in (0, 25, 50, 75, 100) %}<i style="left:{{ tick }}%"></i>{% endfor %}
+        {% if model.success.value is not none %}
+        <span class="range" style="left:{{ model.success.low * 100 }}%;width:{{ (model.success.high - model.success.low) * 100 }}%"></span>
+        <span class="dot" style="left:{{ model.success.value * 100 }}%"></span>
+        <span class="hit" tabindex="0" role="img" aria-label="{{ model.name }}: {{ percent(model.success.value) }}, 95% range {{ percent(model.success.low) }} to {{ percent(model.success.high) }}" data-tip="{{ percent(model.success.value) }} passed&#10;95% range: {{ percent(model.success.low) }} to {{ percent(model.success.high) }}"></span>
+        {% endif %}
+      </div>
+      <div class="rate">{{ percent(model.success.value) if model.success.value is not none else "–" }}</div>
+      <div class="count muted small">{{ model.passed }} of {{ model.success.sample_size }} runs</div>
+    </div>
+    {% endfor %}
+    <div class="row" aria-hidden="true">
+      <div></div>
+      <div class="ticks muted small">{% for tick in (0, 25, 50, 75, 100) %}<span style="left:{{ tick }}%">{{ tick }}%</span>{% endfor %}</div>
+      <div></div><div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Every run</h2>
+  <p class="muted small">One square is one independent attempt. Select it to read the patch.</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th scope="col">Task</th>{% for model in models %}<th scope="col">{{ model.name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for task in tasks %}
+      <tr>
+        <th scope="row"><a href="#{{ task.anchor }}">{{ task.name }}</a><div class="muted small">{{ task.difficulty }}</div></th>
+        {% for cell in task.cells %}
+        <td>
+          {% if cell.runs %}
+          <div class="squares">
+            {% for run in cell.runs %}
+            <a class="mark {{ run.state }}" href="#{{ run.anchor }}" aria-label="{{ cell.model }}, run {{ run.index }}: {{ run.outcome }}" data-tip="{{ run.outcome|capitalize }}&#10;Run {{ run.index }}{% for name, value in run.facts %}&#10;{{ name }}: {{ value }}{% endfor %}">{{ glyph[run.state] }}</a>
+            {% endfor %}
+          </div>
+          <div class="muted small">{{ cell.passed }} of {{ cell.judged }}</div>
+          {% else %}<span class="muted">not run</span>{% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="legend small">
+    <span>{{ mark("passed") }}Passed</span>
+    <span>{{ mark("failed") }}Failed</span>
+    <span>{{ mark("excluded") }}Not counted: outage, budget or cancelled</span>
+    {% if tasks|map(attribute="cells")|sum(start=[])|map(attribute="runs")|sum(start=[])|selectattr("state", "equalto", "open")|list %}<span>{{ mark("open") }}Not finished</span>{% endif %}
+  </div>
+</section>
+
+<section>
+  <h2>All measurements</h2>
+  <p class="muted small">Over all tasks together. Costs are estimates from the prices entered in Patchmark.</p>
+  <div class="scroll">
+  <table class="numbers">
+    <thead><tr><th scope="col">Metric</th>{% for model in models %}<th scope="col">{{ model.name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for definition in metric_definitions %}
+      {% set row = loop.index0 %}
+      <tr><th scope="row">{{ definition.label }}{{ " (estimate)" if definition.estimated }}</th>{% for model in models %}<td>{{ model.metrics[row] }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{% for task in tasks %}
+<section id="{{ task.anchor }}">
+  <h3>{{ task.name }}</h3>
+  <p class="muted small"><code>{{ task.slug }}</code> version {{ task.version }} · {{ task.difficulty }}</p>
+  <p class="problem">{{ task.problem }}</p>
+  {% for cell in task.cells if cell.runs %}
+  <h4>{{ cell.model }}</h4>
+  {% for run in cell.runs %}
+  <details id="{{ run.anchor }}">
+    <summary>{{ mark(run.state) }}<span>Run {{ run.index }}: {{ run.outcome }}{% if run.detail %} <span class="muted">({{ run.detail }})</span>{% endif %}</span></summary>
+    <dl class="facts small">{% for name, value in run.facts %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+    {% if run.failed_tests %}<p class="failures small">Failed: {% for name in run.failed_tests %}<code>{{ name }}</code>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+    {% if run.patch %}<pre>{% for line in run.patch %}<span class="{{ line.kind }}">{{ line.text }}</span>{% endfor %}</pre>{% else %}<p class="muted small">No patch was produced.</p>{% endif %}
+    {% if run.hidden_patch_lines %}<p class="muted small">{{ run.hidden_patch_lines }} more lines are in the export.</p>{% endif %}
+  </details>
+  {% endfor %}
+  {% endfor %}
+</section>
+{% endfor %}
+
+<footer class="muted small">
+  <ul>
+    <li>Every model received the same prompt. Its patch ran in a container without network access.</li>
+    <li>Passing hidden tests is evidence, not proof, of a correct solution.</li>
+    <li>The range treats runs as independent and describes these tasks only, not coding ability in general.</li>
+  </ul>
+  <p>Made with <a href="https://github.com/manglaaseem28/patchmark">Patchmark</a>.</p>
+</footer>
+</main>
+<div id="tip" role="status" hidden></div>
+<script>{{ script }}</script>
+</body>
+</html>

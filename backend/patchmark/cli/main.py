@@ -415,6 +415,23 @@ def report(
 
 
 @app.command()
+def page(
+    benchmark_ids: Annotated[list[str], typer.Argument(help="One or more benchmark IDs.")],
+    output: Annotated[Path, typer.Option(help="File to write.")] = Path("results.html"),
+    title: Annotated[str, typer.Option(help="Heading of the page.")] = "Benchmark results",
+) -> None:
+    """Write a web page that compares models over one or more benchmarks."""
+    from patchmark.reports.page import render_page
+    from patchmark.services.results import load_runs
+
+    with _session() as session:
+        found = dict.fromkeys(_find_benchmark(session, prefix) for prefix in benchmark_ids)
+        html = render_page([(b, load_runs(session, b.id)) for b in found], title)
+    output.write_text(html, encoding="utf-8")
+    console.print(f"Wrote {output}")
+
+
+@app.command()
 def export(
     benchmark_id: BenchmarkId,
     format: Annotated[ExportFormat, typer.Option()] = ExportFormat.JSON,

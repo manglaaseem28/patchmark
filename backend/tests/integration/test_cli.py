@@ -92,6 +92,15 @@ def test_export_to_a_file(cli: Cli, harness: Harness, tmp_path: Path) -> None:
     assert json.loads(target.read_text())["benchmark"]["id"] == benchmark_id
 
 
+def test_page_is_written_once_per_benchmark(cli: Cli, harness: Harness, tmp_path: Path) -> None:
+    benchmark_id = start(cli, harness, "--model", "mock-success", "--runs", "2")
+    target = tmp_path / "results.html"
+    cli("page", benchmark_id, benchmark_id[:8], "--output", str(target), "--title", "My models")
+    html = target.read_text()
+    assert "<h1>My models</h1>" in html
+    assert "2 independent runs" in html
+
+
 def test_prices_make_costs_known(cli: Cli, harness: Harness) -> None:
     cli("prices", "set", "mock-success", "--provider", "mock", "--input", "1", "--output", "5")
     assert "$5.0000" in cli("prices", "list").output

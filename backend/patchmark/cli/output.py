@@ -6,20 +6,13 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-from patchmark.analytics.metrics import MetricDefinition, MetricValue, metric_definitions
+from patchmark.analytics.metrics import metric_definitions
 from patchmark.models import Benchmark
+from patchmark.reports.formatting import CAVEATS, SIMULATED_NOTE, format_metric
 from patchmark.services.results import BenchmarkSummary, ModelSummary
 
 console = Console()
 errors = Console(stderr=True)
-
-UNKNOWN = "unknown"
-CAVEATS = (
-    "Passing tests is evidence, not proof, of a correct solution.",
-    "Ranges are 95% Wilson confidence intervals. Overlapping ranges mean the runs do "
-    "not show which model is better.",
-)
-SIMULATED_NOTE = "Models marked (simulated) replay stored patches. Their results are not real."
 
 
 def table(columns: Sequence[str], rows: Sequence[Sequence[object]], title: str = "") -> None:
@@ -29,24 +22,6 @@ def table(columns: Sequence[str], rows: Sequence[Sequence[object]], title: str =
     for row in rows:
         output.add_row(*(escape("-" if value is None else str(value)) for value in row))
     console.print(output)
-
-
-def format_metric(definition: MetricDefinition, metric: MetricValue) -> str:
-    if metric.value is None:
-        return UNKNOWN if definition.unit == "usd" else "-"
-    value = metric.value
-    match definition.unit:
-        case "ratio":
-            text = f"{value:.0%}"
-            if metric.low is not None and metric.high is not None:
-                text += f" ({metric.low:.0%}–{metric.high:.0%})"
-        case "ms":
-            text = f"{value / 1000:.2f} s" if value >= 1000 else f"{value:.0f} ms"
-        case "usd":
-            text = f"${value:.4f}"
-        case _:
-            text = f"{value:,.0f}"
-    return f"{text}, n={metric.sample_size}"
 
 
 def _heading(model: ModelSummary) -> str:
