@@ -13,8 +13,11 @@ Thank you for helping. Bug reports, new benchmark tasks and code are all welcome
 
 ## Set up
 
-Follow the [quick start](README.md#quick-start) up to `make seed`. You do not need an
-API key: the tests never call a live provider.
+Follow the [quick start](README.md#quick-start). You do not need an API key: the tests
+never call a live provider.
+
+For work on the dashboard, keep `make start` running and run `make dashboard-dev` in a
+second terminal. <http://127.0.0.1:5173> then updates as you type.
 
 ## Make a change
 
@@ -27,10 +30,13 @@ API key: the tests never call a live provider.
    make format
    make lint
    make test
+   make dashboard-check   # if you changed the dashboard
    ```
 
+   If you changed the API, run `make api-types` as well and commit the result.
+
 4. Open a pull request that says what changed and why. CI runs the same checks on
-   Python 3.12 and 3.13.
+   Python 3.12 and 3.13, and checks the dashboard.
 
 Keep commits small and start each message with `feat:`, `fix:`, `docs:`, `test:`,
 `chore:` or `ci:`.

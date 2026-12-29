@@ -10,8 +10,10 @@
 - [x] Command line: run, status, cancel, report, export, doctor, verify
 - [x] Results page that compares models over several benchmarks
 - [x] REST API for tasks, models, prices, benchmarks, runs and export
-- [x] Continuous integration on Python 3.12 and 3.13, including the container tests
-- [x] `CONTRIBUTING.md` and `SECURITY.md`
+- [x] Dashboard: start benchmarks with their cost shown first, results, single runs, tasks,
+      models, prices and system state
+- [x] Continuous integration for the backend, the dashboard and the container tests
+- [x] Guides for users and contributors, including architecture and security
 
 ## Next: show real results
 
@@ -23,11 +25,8 @@
 
 ## Then: finish the first release
 
-- [ ] **Dashboard** in React and TypeScript: overview, tasks, new benchmark, results,
-      run details with the patch and logs, settings.
 - [ ] **Blind comparison.** The tables exist (`comparisons`, `human_preferences`), but
       no code uses them yet. Do not reveal models before a choice is saved.
-- [ ] `docs/architecture.md` and `docs/security.md`.
 
 ## Known gaps
 
@@ -35,8 +34,9 @@
       after it returns.
 - [ ] If a worker dies, its run waits for the lease to expire before it restarts: up
       to six minutes during a model request with the default settings.
-- [ ] Tasks can be archived through the API, but not from the command line. Models
-      cannot be archived yet.
+- [ ] Tasks can be archived in the dashboard and the API, but not from the command line.
+      Models cannot be archived yet.
+- [ ] The dashboard cannot create or edit a task. Use `patchmark tasks import` or the API.
 - [ ] The sandbox image is not pinned by digest. Each result records the image ID.
 
 ## Later

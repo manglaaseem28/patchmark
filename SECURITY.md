@@ -18,6 +18,8 @@ Patchmark is an early project without formal releases. Fixes go to the `main` br
 
 ## Known limits
 
+[docs/security.md](docs/security.md) explains what is protected and how. In short:
+
 - Docker reduces risk but is not a complete security boundary. Run Patchmark on your
   own machine with tasks you trust, not as a public service.
 - Generated code runs in the same process as the tests, so hostile code could forge

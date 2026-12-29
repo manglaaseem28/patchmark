@@ -19,4 +19,4 @@ Docker Desktop, Rancher Desktop and Linux.
 - Workspaces must fit in memory.
 - Generated code runs **inside the pytest process**, so hostile code could still
   forge test results. This harness measures cooperative models; it is not an
-  anti-cheating system. See `docs/security.md`.
+  anti-cheating system. See [Security](../security.md).

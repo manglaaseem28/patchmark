@@ -7,7 +7,9 @@ do next.
 
 ## Architecture
 
-One Python package, `backend/patchmark`, used by the API, the CLI and the Celery worker.
+One Python package, `backend/patchmark`, used by the API, the CLI and the Celery worker,
+and a React dashboard in `frontend`. [docs/architecture.md](docs/architecture.md) explains
+how they work together.
 
 | Package | Responsibility |
 |---|---|
@@ -19,18 +21,22 @@ One Python package, `backend/patchmark`, used by the API, the CLI and the Celery
 | `analytics` | Metric definitions and statistics |
 | `reports` | Wording and the results page. Escape model output: it is untrusted |
 | `api`, `cli`, `workers` | Entry points. No business rules. `api` must not import Docker or provider SDKs |
+| `frontend/src` | The dashboard. It shows what the API returns and holds no business rules |
 
 Read [docs/decisions](docs/decisions/README.md) before changing orchestration, patch
 handling or the sandbox. Record significant new decisions there.
 
 ## Commands
 
-`make help` lists everything. Before every commit: `make lint` and `make test`.
+`make help` lists everything. Before every commit: `make lint` and `make test`. For the
+dashboard: `make dashboard-check`, and `make api-types` after changing the API.
 
 ## Rules
 
 - **Tests:** new behaviour needs a test. Use the real PostgreSQL fixtures instead of
   mocking the database. Tests must not call live provider APIs.
+- **Dashboard:** types come from the API; never edit `schema.d.ts`. Model output is
+  untrusted: show it as text, never as HTML. Blue and red only mean passed and failed.
 - **State changes** go through `RunStore`. Lock the benchmark row before its runs.
 - **Migrations:** never edit one that has been pushed. Add a new one with
   `uv run alembic revision --autogenerate --rev-id NNNN -m "..."` and test the downgrade.
