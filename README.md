@@ -7,6 +7,7 @@
 Give every model the same task. Apply each patch in an isolated container.<br>
 Run the tests. Compare correctness, speed and cost over repeated runs.
 
+[![CI](https://github.com/manglaaseem28/patchmark/actions/workflows/ci.yml/badge.svg)](https://github.com/manglaaseem28/patchmark/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB.svg)
 ![Status: early development](https://img.shields.io/badge/status-early%20development-orange.svg)
@@ -242,17 +243,19 @@ places to start:
 ```bash
 make test         # all tests, including real containers
 make test-fast    # skip the tests that start containers
+make test-docker  # only the tests that start containers
 make lint         # formatting, lint rules and types
 ```
 
-Conventions are in [AGENTS.md](AGENTS.md). To add a model provider, see
-[provider adapters](docs/provider-adapters.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to propose a change. To add a model
+provider, see [provider adapters](docs/provider-adapters.md).
 
 ## Security
 
 Docker isolation reduces risk but is **not a complete security boundary** against
 hostile code. Patchmark is designed for a developer running trusted tasks on their
-own machine, not as a public service.
+own machine, not as a public service. [SECURITY.md](SECURITY.md) lists the known limits
+and explains how to report a problem.
 
 ## License
 
