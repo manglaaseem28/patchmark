@@ -20,7 +20,12 @@ Run the tests. Compare correctness, speed and cost over repeated runs.
 
 > [!NOTE]
 > Patchmark is under active development. Benchmarks run end to end from the command
-> line. The web dashboard is not built yet. See [Status](#status).
+> line and produce a results page. No real models have been measured yet. See
+> [Status](#status).
+
+![A results page: success rates with their uncertainty, and one square for every run](docs/images/results-page.png)
+
+<p align="center"><sub>A results page made by <code>patchmark page</code>. These models are simulated. On the page, each square opens the patch behind it and the tests it failed.</sub></p>
 
 ## Why
 
@@ -73,6 +78,7 @@ flowchart LR
 | Patch validation and Docker sandbox | ✅ Working |
 | Run orchestration, retries and crash recovery | ✅ Working |
 | Command line, reports and export | ✅ Working |
+| Results page for sharing | ✅ Working |
 | Mock provider (no API key needed) | ✅ Working |
 | Anthropic and OpenAI providers | 🧪 Tested against a simulated API only |
 | REST API, web dashboard, blind comparison | 📋 Planned |
@@ -151,6 +157,16 @@ Prevent duplicate event processing v1 — completed
 
 `completed` means the tests ran to a verdict. The outcome says whether they passed.
 
+### Share the results
+
+```bash
+patchmark page ID [ID ...] --output results.html
+```
+
+This writes one self-contained file. Give it several benchmarks to compare the models
+across tasks. It shows every run with its patch, also the failed ones, and it labels
+simulated models.
+
 ### Commands
 
 | Command | Purpose |
@@ -158,6 +174,7 @@ Prevent duplicate event processing v1 — completed
 | `patchmark run` | Start a benchmark; repeat `--model` to compare |
 | `patchmark benchmark list`, `status`, `cancel` | Follow and control benchmarks |
 | `patchmark report ID --format markdown` | Compare models, ready to paste |
+| `patchmark page ID ...` | Write a results page to share |
 | `patchmark export ID --format json` | Every run with its patch, usage and results; also `csv` |
 | `patchmark tasks list`, `import`, `verify` | Manage [benchmark tasks](docs/benchmark-tasks.md) |
 | `patchmark models list`, `add` | Manage model configurations |

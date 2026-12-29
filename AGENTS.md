@@ -17,6 +17,7 @@ One Python package, `backend/patchmark`, used by the CLI and the Celery worker.
 | `providers` | One adapter per model API |
 | `patches`, `sandbox`, `evaluators` | Validate, execute and judge a patch |
 | `analytics` | Metric definitions and statistics |
+| `reports` | Wording and the results page. Escape model output: it is untrusted |
 | `cli`, `workers` | Entry points. No business rules |
 
 Read [docs/decisions](docs/decisions/README.md) before changing orchestration, patch

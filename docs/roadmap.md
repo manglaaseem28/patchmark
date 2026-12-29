@@ -8,13 +8,20 @@
 - [x] Mock provider; Anthropic and OpenAI adapters (tested without the live APIs)
 - [x] Metrics with sample sizes and confidence intervals
 - [x] Command line: run, status, cancel, report, export, doctor, verify
+- [x] Results page that compares models over several benchmarks
 - [x] Continuous integration on Python 3.12 and 3.13, including the container tests
 - [x] `CONTRIBUTING.md` and `SECURITY.md`
 
-## Next: finish the first release
+## Next: show real results
 
-- [ ] **Check the real providers.** Run one small benchmark against each live API with
-      a budget set. Compare the recorded usage with the provider's own numbers.
+- [ ] **Measure real models.** First one small run against each live API with a budget
+      set, comparing the recorded usage with the provider's own numbers. Then compare
+      two or three models on every task and publish the results page.
+- [ ] **Harder tasks.** The current five are small. If strong models pass them all, add
+      tasks that need changes in several files.
+
+## Then: finish the first release
+
 - [ ] **REST API** under `/api/v1`: tasks, models, prices, benchmarks, runs, export,
       `/health` and `/ready`. Build it on the existing services. It must not import
       Docker or provider code; `tests/unit/test_architecture.py` checks this.
