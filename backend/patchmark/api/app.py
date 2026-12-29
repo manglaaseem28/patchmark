@@ -6,9 +6,11 @@ from importlib.metadata import version
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.routing import APIRoute
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from patchmark.api.dashboard import Dashboard
 from patchmark.api.dependencies import Services
 from patchmark.api.errors import register_error_handlers
 from patchmark.api.middleware import RequestMiddleware
@@ -38,6 +40,11 @@ def create_app(services: Services) -> FastAPI:
             prefix=PREFIX,
             responses={code: {"model": ErrorResponse} for code in (404, 409, 422, 503)},
         )
+    if (services.settings.dashboard_dir / "index.html").is_file():
+        # Only asked when no route matches, so the API keeps its own 404 and 405 replies.
+        app.router.default = Dashboard(directory=services.settings.dashboard_dir)
+    else:
+        app.add_route("/", lambda _: RedirectResponse("/docs"), include_in_schema=False)
     # Added last to first: CORS is outermost, so a browser can read every error.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=services.settings.allowed_hosts)
     app.add_middleware(RequestMiddleware, allowed_origins=services.settings.cors_origins)

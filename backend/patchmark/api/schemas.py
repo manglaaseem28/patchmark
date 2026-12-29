@@ -24,6 +24,7 @@ from patchmark.models.enums import (
     RunStatus,
 )
 from patchmark.orchestration.state_machine import MODEL_ATTRIBUTABLE
+from patchmark.providers.catalog import simulated_behaviour
 from patchmark.schemas.common import NonEmpty, ReadSchema, Schema, ShortText, Slug, Usd
 from patchmark.schemas.manifest import TaskDefinition, TaskMetadata, TaskVersionContent
 from patchmark.services.results import run_record
@@ -135,6 +136,10 @@ class ProviderRead(BaseModel):
     display_name: str
     is_simulated: bool
     supports_temperature: bool
+    # The model IDs it accepts. Null means any.
+    models: list[str] | None
+    # Optional settings and the values they accept.
+    settings: dict[str, list[str]]
     credential_env_var: str | None
     # As last reported by the worker. Null if no worker has reported yet.
     credential_set: bool | None
@@ -155,6 +160,8 @@ class ModelRead(BaseModel):
     provider: str
     model: str
     is_simulated: bool
+    # What a simulated model is built to do.
+    behaviour: str | None
     max_output_tokens: int
     temperature: float | None
     system_prompt: str | None
@@ -169,6 +176,7 @@ class ModelRead(BaseModel):
             provider=model.provider.name,
             model=model.model,
             is_simulated=model.provider.is_simulated,
+            behaviour=simulated_behaviour(model.provider.name, model.model),
             max_output_tokens=model.max_output_tokens,
             temperature=model.temperature,
             system_prompt=model.system_prompt,
@@ -201,15 +209,18 @@ class PriceRead(ReadSchema):
 # --- benchmarks ----------------------------------------------------------------------
 
 
-class BenchmarkCreate(Schema):
+class BenchmarkPlan(Schema):
     task: Slug
     # The latest version if left out.
     task_version: Annotated[int, Field(ge=1)] | None = None
     models: Annotated[list[str], Field(min_length=1, max_length=20)]
     runs_per_model: Annotated[int, Field(ge=1)] = 3
-    name: ShortText | None = None
     max_output_tokens: Tokens | None = None
     temperature: Temperature | None = None
+
+
+class BenchmarkCreate(BenchmarkPlan):
+    name: ShortText | None = None
     budget_usd: Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=8)] | None = None
 
 

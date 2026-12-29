@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 from uuid import UUID
 
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer, joinedload
 
@@ -20,8 +21,9 @@ from patchmark.models import (
 )
 from patchmark.models.base import utcnow
 from patchmark.models.enums import BenchmarkStatus
-from patchmark.orchestration.pricing import current_price
+from patchmark.orchestration.pricing import current_price, worst_case_cost
 from patchmark.orchestration.prompts import SYSTEM_PROMPT, TEMPLATE_VERSION, render_prompt
+from patchmark.schemas.common import Usd
 from patchmark.schemas.model_snapshot import ModelSnapshot
 from patchmark.services.model_configs import check_parameters
 
@@ -92,19 +94,9 @@ def create_benchmark(
         )
         if existing:
             return existing, False
-    if not models:
-        raise InvalidRequestError("select at least one model")
-    if len({model.id for model in models}) != len(models):
-        raise InvalidRequestError("each model can be selected only once")
-    if not 1 <= runs_per_model <= settings.max_runs_per_model:
-        raise InvalidRequestError(f"runs per model must be 1 to {settings.max_runs_per_model}")
-    if version.task.archived_at:
-        raise InvalidRequestError("the task is archived")
-
     if budget_usd is not None and budget_usd <= 0:
         raise InvalidRequestError("the budget must be more than zero")
-
-    snapshots = [_snapshot(model, settings, max_output_tokens, temperature) for model in models]
+    snapshots = _plan(settings, version, models, runs_per_model, max_output_tokens, temperature)
     if budget_usd is not None:
         _require_prices(session, snapshots)
 
@@ -133,6 +125,73 @@ def create_benchmark(
     session.add(benchmark)
     session.flush()
     return benchmark, True
+
+
+class ModelCost(BaseModel):
+    configuration_name: str
+    # None if the model has no price.
+    worst_case_usd: Usd | None
+
+
+class CostEstimate(BaseModel):
+    run_count: int
+    # None if any model has no price.
+    worst_case_usd: Usd | None
+    models: list[ModelCost]
+
+
+def estimate_cost(
+    session: Session,
+    settings: Settings,
+    *,
+    version: BenchmarkTaskVersion,
+    models: Sequence[ModelConfiguration],
+    runs_per_model: int,
+    max_output_tokens: int | None = None,
+    temperature: float | None = None,
+) -> CostEstimate:
+    """The most a benchmark can cost if every run uses its whole output limit. Requests
+    that are repeated after a failure can add to it; only a budget is a hard limit."""
+    snapshots = _plan(settings, version, models, runs_per_model, max_output_tokens, temperature)
+    prompt = render_prompt(version)
+    costs: list[Decimal | None] = []
+    for snapshot in snapshots:
+        price = current_price(session, snapshot.provider, snapshot.model, utcnow())
+        text = snapshot.system_prompt + prompt
+        costs.append(
+            worst_case_cost(price, text, snapshot.max_output_tokens) * runs_per_model
+            if price
+            else None
+        )
+    known = [cost for cost in costs if cost is not None]
+    return CostEstimate(
+        run_count=len(models) * runs_per_model,
+        worst_case_usd=float(sum(known)) if len(known) == len(costs) else None,
+        models=[
+            ModelCost(configuration_name=snapshot.configuration_name, worst_case_usd=cost)
+            for snapshot, cost in zip(snapshots, costs, strict=True)
+        ],
+    )
+
+
+def _plan(
+    settings: Settings,
+    version: BenchmarkTaskVersion,
+    models: Sequence[ModelConfiguration],
+    runs_per_model: int,
+    max_output_tokens: int | None,
+    temperature: float | None,
+) -> list[ModelSnapshot]:
+    """Check a benchmark before it exists, and freeze its models."""
+    if not models:
+        raise InvalidRequestError("select at least one model")
+    if len({model.id for model in models}) != len(models):
+        raise InvalidRequestError("each model can be selected only once")
+    if not 1 <= runs_per_model <= settings.max_runs_per_model:
+        raise InvalidRequestError(f"runs per model must be 1 to {settings.max_runs_per_model}")
+    if version.task.archived_at:
+        raise InvalidRequestError("the task is archived")
+    return [_snapshot(model, settings, max_output_tokens, temperature) for model in models]
 
 
 def _snapshot(

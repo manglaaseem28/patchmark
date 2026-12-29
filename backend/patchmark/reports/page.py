@@ -23,7 +23,7 @@ from patchmark.models import Benchmark, BenchmarkRun
 from patchmark.models.base import utcnow
 from patchmark.models.enums import ArtifactKind, Outcome
 from patchmark.orchestration.state_machine import MODEL_ATTRIBUTABLE
-from patchmark.providers.catalog import MOCK_MODELS
+from patchmark.providers.catalog import simulated_behaviour
 from patchmark.reports.formatting import UNKNOWN, format_ms, format_value
 from patchmark.services.results import run_record
 
@@ -134,7 +134,9 @@ def _model(name: str, runs: Sequence[BenchmarkRun]) -> ModelView:
         name=name,
         model=runs[0].model_snapshot["model"],
         is_simulated=runs[0].model_snapshot["is_simulated"],
-        behaviour=MOCK_MODELS.get(runs[0].model_snapshot["model"]),
+        behaviour=simulated_behaviour(
+            runs[0].model_snapshot["provider"], runs[0].model_snapshot["model"]
+        ),
         passed=sum(record.passed for record in records),
         success=metrics["success_rate"],
         metrics=[format_value(d, metrics[d.name]) for d in metric_definitions()],

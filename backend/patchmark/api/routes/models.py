@@ -21,6 +21,8 @@ def list_providers(services: Injected) -> list[ProviderRead]:
             display_name=info.display_name,
             is_simulated=info.is_simulated,
             supports_temperature=info.supports_temperature,
+            models=None if info.models is None else list(info.models),
+            settings=info.setting_choices(),
             credential_env_var=info.credential_env_var,
             credential_set=credentials.get(info.name) if info.credential_env_var else None,
         )

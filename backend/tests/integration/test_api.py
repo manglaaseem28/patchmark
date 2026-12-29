@@ -5,6 +5,7 @@ import io
 import logging
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -110,6 +111,10 @@ def test_benchmark_from_creation_to_export(api: TestClient, harness: Harness) ->
     table = api.get(f"{url}/export", params={"format": "csv"})
     assert table.headers["content-type"].startswith("text/csv")
     assert len(list(csv.DictReader(io.StringIO(table.text)))) == 4
+    page = api.get(f"{url}/export", params={"format": "html"})
+    assert page.headers["content-type"].startswith("text/html")
+    assert page.headers["content-disposition"].startswith("attachment")
+    assert "Set x v1" in page.text
 
 
 def test_idempotency_key_creates_one_benchmark(api: TestClient, harness: Harness) -> None:
@@ -164,6 +169,65 @@ def test_budget_needs_a_price(api: TestClient) -> None:
 
     too_precise = api.post(f"{V1}/prices", json={**price, "input_per_million": "0.123456789"})
     assert_error(too_precise, 422, "validation_error")
+
+
+def test_estimate_is_the_worst_case_and_starts_nothing(api: TestClient, harness: Harness) -> None:
+    plan = {
+        "task": "set-x",
+        "models": ["mock-success", "mock-incorrect"],
+        "runs_per_model": 3,
+        "max_output_tokens": 1000,
+    }
+    price = {"provider": "mock", "model": "mock-success", "input_per_million": 0}
+    api.post(f"{V1}/prices", json={**price, "output_per_million": 50})
+
+    both = api.post(f"{V1}/benchmarks/estimate", json=plan).json()
+    assert both["run_count"] == 6
+    assert both["worst_case_usd"] is None
+    assert both["models"] == [
+        # 3 runs of 1,000 tokens at $50 per million.
+        {"configuration_name": "mock-success", "worst_case_usd": 0.15},
+        {"configuration_name": "mock-incorrect", "worst_case_usd": None},
+    ]
+    one = api.post(f"{V1}/benchmarks/estimate", json={**plan, "models": ["mock-success"]})
+    assert one.json()["worst_case_usd"] == 0.15
+    refused = api.post(f"{V1}/benchmarks/estimate", json={**plan, "runs_per_model": 51})
+    assert_error(refused, 422, "invalid_request")
+    assert not harness.queue
+    assert api.get(f"{V1}/benchmarks").json()["total"] == 0
+
+
+def test_results_over_all_benchmarks(api: TestClient, harness: Harness) -> None:
+    api.post(f"{V1}/tasks", json=new_task())
+    start(api, models=["mock-mixed", "mock-success"], runs_per_model=2)
+    start(api, models=["mock-success"], runs_per_model=1)
+    start(api, models=["mock-error", "mock-incorrect"])
+    start(api, models=["mock-success"], task="new-task")
+    harness.drain()
+    start(api, models=["mock-timeout"])  # Not finished, so not a result yet.
+
+    results = api.get(f"{V1}/results").json()
+    assert [task["id"] for task in results["tasks"]] == ["new-task", "set-x"]
+    models = {model["configuration_name"]: model for model in results["models"]}
+    # Never having been judged ranks below 0%.
+    assert list(models) == ["mock-success", "mock-mixed", "mock-incorrect", "mock-error"]
+    assert models["mock-success"]["tasks"] == [
+        {"task": "new-task", "passed": 1, "judged_runs": 1, "excluded_runs": 0},
+        {"task": "set-x", "passed": 3, "judged_runs": 3, "excluded_runs": 0},
+    ]
+    assert models["mock-success"]["success_rate"]["sample_size"] == 4
+    assert models["mock-mixed"]["success_rate"]["value"] == 0.5
+    assert models["mock-mixed"]["behaviour"] == "Gets every second run wrong"
+    # An outage says nothing about the model.
+    assert models["mock-error"]["success_rate"]["value"] is None
+    assert models["mock-error"]["excluded_runs"] == 1
+
+    # A new version starts again, because its results cannot be compared.
+    content = task_content(problem_statement="Changed").model_dump(mode="json")
+    api.post(f"{V1}/tasks/set-x/versions", json=content)
+    results = api.get(f"{V1}/results").json()
+    assert [model["configuration_name"] for model in results["models"]] == ["mock-success"]
+    assert results["models"][0]["passed"] == 1
 
 
 # --- tasks and models ------------------------------------------------------------
@@ -312,12 +376,47 @@ def test_database_outage(harness: Harness) -> None:
         assert api.get("/health").status_code == 200
 
 
+# --- dashboard ---------------------------------------------------------------------
+
+
+def test_dashboard_is_served_next_to_the_api(harness: Harness, tmp_path: Path) -> None:
+    (tmp_path / "dist" / "assets").mkdir(parents=True)
+    (tmp_path / "dist" / "index.html").write_text("<title>Dashboard</title>")
+    (tmp_path / "dist" / "assets" / "app-1a2b.js").write_text("1")
+    (tmp_path / "secret.txt").write_text("private")
+    settings = harness.settings.model_copy(update={"dashboard_dir": tmp_path / "dist"})
+    with client(settings, harness.sessions, harness) as api:
+        for page in ("/", "/benchmarks/new", f"/runs/{UNUSED_ID}"):
+            response = api.get(page)
+            assert "Dashboard" in response.text
+            assert response.headers["cache-control"] == "no-cache"
+            assert "default-src 'self'" in response.headers["content-security-policy"]
+        assert "immutable" in api.get("/assets/app-1a2b.js").headers["cache-control"]
+        assert_error(api.get("/assets/missing.js"), 404, "not_found")
+        assert "private" not in api.get("/%2e%2e/secret.txt").text
+        # The API still answers for itself.
+        assert api.get("/health").json() == {"status": "ok"}
+        assert_error(api.get(f"{V1}/nowhere"), 404, "not_found")
+        assert_error(api.delete(f"{V1}/tasks"), 405, "method_not_allowed")
+
+
+def test_without_a_built_dashboard(harness: Harness, tmp_path: Path) -> None:
+    settings = harness.settings.model_copy(update={"dashboard_dir": tmp_path})
+    with client(settings, harness.sessions, harness) as api:
+        response = api.get("/", follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (307, "/docs")
+
+
 # --- system and security ----------------------------------------------------------
 
 
 def test_status_reports_credentials_only_as_present(api: TestClient, harness: Harness) -> None:
     providers = {item["name"]: item for item in api.get(f"{V1}/providers").json()}
     assert providers["anthropic"]["credential_set"] is None
+    assert providers["anthropic"]["settings"] == {
+        "effort": ["low", "medium", "high", "xhigh", "max"]
+    }
+    assert providers["mock"]["settings"] == {}
 
     details = {"credentials": {"anthropic": True, "openai": False}}
     with harness.sessions.begin() as session:

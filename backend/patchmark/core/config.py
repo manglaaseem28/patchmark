@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     sandbox_workspace_mb: int = Field(default=64, ge=8)
 
     benchmarks_dir: Path = REPO_ROOT / "benchmarks"
+    # Built by `make dashboard`. The API works without it.
+    dashboard_dir: Path = REPO_ROOT / "frontend" / "dist"
 
 
 class ProviderSecrets(BaseSettings):

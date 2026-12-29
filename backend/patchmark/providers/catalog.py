@@ -2,7 +2,7 @@
 credentials."""
 
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict
 
@@ -30,11 +30,18 @@ class ProviderInfo:
     # None means any model identifier is accepted.
     models: tuple[str, ...] | None = None
 
+    def setting_choices(self) -> dict[str, list[str]]:
+        """Every optional setting with the values it accepts."""
+        return {
+            name: [value for option in get_args(field.annotation) for value in get_args(option)]
+            for name, field in self.settings_model.model_fields.items()
+        }
+
     def validate_settings(self, settings: dict[str, Any]) -> dict[str, Any]:
         return self.settings_model.model_validate(settings).model_dump(exclude_none=True)
 
 
-# Shown on the results page, so readers know which failures are intended.
+# Shown next to results, so readers know which failures are intended.
 MOCK_MODELS = {
     "mock-success": "Always gives the correct fix",
     "mock-incorrect": "Always gives a wrong fix that looks right",
@@ -46,6 +53,12 @@ MOCK_MODELS = {
     "mock-timeout": "Always times out",
     "mock-error": "Always fails with a server error",
 }
+
+
+def simulated_behaviour(provider: str, model: str) -> str | None:
+    """What a simulated model is built to do. None for a real model."""
+    return MOCK_MODELS.get(model) if provider == "mock" else None
+
 
 PROVIDERS = {
     info.name: info

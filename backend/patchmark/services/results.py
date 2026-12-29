@@ -10,16 +10,31 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from patchmark.analytics.metrics import MetricValue, RunRecord, compute_metrics
+from patchmark.analytics.metrics import MetricValue, RunRecord, compute_metrics, proportion
 from patchmark.core.database import count
 from patchmark.core.errors import NotFoundError
-from patchmark.models import Benchmark, BenchmarkRun, ModelAttempt
+from patchmark.models import (
+    Benchmark,
+    BenchmarkRun,
+    BenchmarkTask,
+    BenchmarkTaskVersion,
+    ModelAttempt,
+    ModelConfiguration,
+)
 from patchmark.models.base import utcnow
-from patchmark.models.enums import ArtifactKind, AttemptStatus, BenchmarkStatus, Outcome, RunStatus
+from patchmark.models.enums import (
+    ArtifactKind,
+    AttemptStatus,
+    BenchmarkStatus,
+    Difficulty,
+    Outcome,
+    RunStatus,
+)
 from patchmark.orchestration.state_machine import MODEL_ATTRIBUTABLE
+from patchmark.providers.catalog import simulated_behaviour
 from patchmark.schemas.common import ReadSchema
 
 EXPORT_SCHEMA_VERSION = 1
@@ -30,6 +45,8 @@ class ModelSummary(BaseModel):
     provider: str
     model: str
     is_simulated: bool
+    # What a simulated model is built to do.
+    behaviour: str | None
     planned_runs: int
     finished_runs: int
     # Finished runs that say nothing about the model, such as provider outages.
@@ -131,6 +148,7 @@ def summarize(benchmark: Benchmark, runs: Sequence[BenchmarkRun]) -> BenchmarkSu
                 provider=snapshot["provider"],
                 model=snapshot["model"],
                 is_simulated=snapshot["is_simulated"],
+                behaviour=simulated_behaviour(snapshot["provider"], snapshot["model"]),
                 planned_runs=len(group),
                 finished_runs=len(records),
                 excluded_runs=sum(not record.attributable for record in records),
@@ -139,6 +157,130 @@ def summarize(benchmark: Benchmark, runs: Sequence[BenchmarkRun]) -> BenchmarkSu
             )
         )
     return BenchmarkSummary(benchmark_id=benchmark.id, status=benchmark.status, models=summaries)
+
+
+# --- all benchmarks together --------------------------------------------------------
+
+
+class TaskHeading(BaseModel):
+    id: str
+    name: str
+    version: int
+    difficulty: Difficulty
+
+
+class TaskResult(BaseModel):
+    task: str
+    passed: int
+    # Runs that say something about the model, and finished runs that do not.
+    judged_runs: int
+    excluded_runs: int
+
+
+class ModelResult(BaseModel):
+    configuration_name: str
+    provider: str
+    model: str
+    is_simulated: bool
+    # What a simulated model is built to do.
+    behaviour: str | None
+    passed: int
+    excluded_runs: int
+    success_rate: MetricValue
+    # Only the tasks this model has finished runs for.
+    tasks: list[TaskResult]
+
+
+class Overview(BaseModel):
+    tasks: list[TaskHeading]
+    models: list[ModelResult]
+
+
+def overview(session: Session) -> Overview:
+    """How every model did on the latest version of every task, over all benchmarks.
+    Runs are pooled even if their output limit or temperature differed."""
+    latest = (
+        select(func.max(BenchmarkTaskVersion.version))
+        .where(BenchmarkTaskVersion.task_id == BenchmarkTask.id)
+        .correlate(BenchmarkTask)
+        .scalar_subquery()
+    )
+    versions = (
+        select(BenchmarkTaskVersion.id, BenchmarkTaskVersion.version, BenchmarkTask)
+        .join(BenchmarkTask)
+        .where(BenchmarkTask.archived_at.is_(None), BenchmarkTaskVersion.version == latest)
+        .order_by(BenchmarkTask.slug)
+    )
+    tasks = {version_id: (task, number) for version_id, number, task in session.execute(versions)}
+
+    counts: dict[UUID, dict[UUID, Counter[Outcome]]] = {}
+    finished = (
+        select(
+            BenchmarkRun.model_configuration_id,
+            Benchmark.task_version_id,
+            BenchmarkRun.outcome,
+            func.count(),
+        )
+        .join(Benchmark)
+        .where(BenchmarkRun.outcome.is_not(None), Benchmark.task_version_id.in_(tasks))
+        .group_by(
+            BenchmarkRun.model_configuration_id, Benchmark.task_version_id, BenchmarkRun.outcome
+        )
+    )
+    for model_id, version_id, outcome, number in session.execute(finished):
+        assert outcome is not None
+        counts.setdefault(model_id, {}).setdefault(version_id, Counter())[outcome] = number
+
+    models = session.scalars(select(ModelConfiguration).where(ModelConfiguration.id.in_(counts)))
+    results = [
+        _model_result(
+            model,
+            [
+                _task_result(task.slug, counts[model.id][version_id])
+                for version_id, (task, _) in tasks.items()
+                if version_id in counts[model.id]
+            ],
+        )
+        for model in models
+    ]
+    return Overview(
+        tasks=[
+            TaskHeading(id=task.slug, name=task.name, version=number, difficulty=task.difficulty)
+            for task, number in tasks.values()
+        ],
+        # Best first. A model without a judged run has no rate and comes last.
+        models=sorted(results, key=_rank),
+    )
+
+
+def _rank(model: ModelResult) -> tuple[bool, float, str]:
+    rate = model.success_rate.value
+    return rate is None, -(rate or 0), model.configuration_name
+
+
+def _task_result(task: str, outcomes: Counter[Outcome]) -> TaskResult:
+    judged = sum(number for outcome, number in outcomes.items() if outcome in MODEL_ATTRIBUTABLE)
+    return TaskResult(
+        task=task,
+        passed=outcomes[Outcome.PASSED],
+        judged_runs=judged,
+        excluded_runs=outcomes.total() - judged,
+    )
+
+
+def _model_result(model: ModelConfiguration, tasks: list[TaskResult]) -> ModelResult:
+    passed = sum(task.passed for task in tasks)
+    return ModelResult(
+        configuration_name=model.name,
+        provider=model.provider.name,
+        model=model.model,
+        is_simulated=model.provider.is_simulated,
+        behaviour=simulated_behaviour(model.provider.name, model.model),
+        passed=passed,
+        excluded_runs=sum(task.excluded_runs for task in tasks),
+        success_rate=proportion(passed, sum(task.judged_runs for task in tasks)),
+        tasks=tasks,
+    )
 
 
 # --- export ----------------------------------------------------------------------

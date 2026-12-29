@@ -94,7 +94,8 @@ def compute_metrics(runs: Sequence[RunRecord]) -> dict[str, MetricValue]:
     return {name: function(runs) for name, (_, function) in _REGISTRY.items()}
 
 
-def _proportion(matching: int, total: int) -> MetricValue:
+def proportion(matching: int, total: int) -> MetricValue:
+    """A share with its 95% range."""
     interval = wilson_interval(matching, total)
     return MetricValue(
         value=matching / total if total else None,
@@ -129,7 +130,7 @@ def _costs(runs: Sequence[RunRecord]) -> list[Decimal]:
 )
 def success_rate(runs: Sequence[RunRecord]) -> MetricValue:
     judged = _judged(runs)
-    return _proportion(sum(run.passed for run in judged), len(judged))
+    return proportion(sum(run.passed for run in judged), len(judged))
 
 
 @metric(
@@ -141,7 +142,7 @@ def success_rate(runs: Sequence[RunRecord]) -> MetricValue:
 )
 def first_attempt_success_rate(runs: Sequence[RunRecord]) -> MetricValue:
     judged = _judged(runs)
-    return _proportion(sum(run.passed and run.attempt_count == 1 for run in judged), len(judged))
+    return proportion(sum(run.passed and run.attempt_count == 1 for run in judged), len(judged))
 
 
 @metric(
@@ -164,7 +165,7 @@ def solutions_found(runs: Sequence[RunRecord]) -> MetricValue:
 )
 def regression_rate(runs: Sequence[RunRecord]) -> MetricValue:
     measured = [run for run in runs if run.regression_detected is not None]
-    return _proportion(sum(bool(run.regression_detected) for run in measured), len(measured))
+    return proportion(sum(bool(run.regression_detected) for run in measured), len(measured))
 
 
 @metric(
@@ -175,14 +176,14 @@ def regression_rate(runs: Sequence[RunRecord]) -> MetricValue:
 )
 def patch_failure_rate(runs: Sequence[RunRecord]) -> MetricValue:
     judged = _judged(runs)
-    return _proportion(sum(run.outcome in PATCH_FAILURES for run in judged), len(judged))
+    return proportion(sum(run.outcome in PATCH_FAILURES for run in judged), len(judged))
 
 
 @metric("timeout_rate", "Test timeouts", "ratio", "Judged runs whose tests did not finish in time.")
 def timeout_rate(runs: Sequence[RunRecord]) -> MetricValue:
     judged = _judged(runs)
     timeouts = sum(run.outcome is Outcome.EVALUATION_TIMEOUT for run in judged)
-    return _proportion(timeouts, len(judged))
+    return proportion(timeouts, len(judged))
 
 
 @metric("latency_mean", "Mean latency", "ms", "Time to a complete answer, without retries.")

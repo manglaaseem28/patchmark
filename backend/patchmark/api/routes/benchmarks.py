@@ -6,13 +6,15 @@ from fastapi import APIRouter, Header, Response
 
 from patchmark.analytics.metrics import MetricDefinition, metric_definitions
 from patchmark.api.dependencies import Injected, Limit, Offset
-from patchmark.api.schemas import BenchmarkCreate, BenchmarkRead, RunRead
+from patchmark.api.schemas import BenchmarkCreate, BenchmarkPlan, BenchmarkRead, RunRead
 from patchmark.models.enums import BenchmarkStatus, Outcome, RunStatus
 from patchmark.orchestration.dispatch import Dispatcher
 from patchmark.orchestration.store import RunStore
+from patchmark.reports.page import render_page
 from patchmark.schemas.common import Page
 from patchmark.services import benchmarks, model_configs, results, tasks
-from patchmark.services.results import BenchmarkSummary
+from patchmark.services.benchmarks import CostEstimate
+from patchmark.services.results import BenchmarkSummary, Overview
 
 router = APIRouter(tags=["benchmarks"])
 
@@ -21,6 +23,28 @@ router = APIRouter(tags=["benchmarks"])
 def list_metrics() -> list[MetricDefinition]:
     """What the numbers in a summary mean."""
     return metric_definitions()
+
+
+@router.get("/results")
+def get_results(services: Injected) -> Overview:
+    """How every model did on the latest version of every task, over all benchmarks."""
+    with services.sessions() as session:
+        return results.overview(session)
+
+
+@router.post("/benchmarks/estimate")
+def estimate_benchmark(services: Injected, body: BenchmarkPlan) -> CostEstimate:
+    """The most these runs can cost at your prices. Starts nothing."""
+    with services.sessions() as session:
+        return benchmarks.estimate_cost(
+            session,
+            services.settings,
+            version=tasks.get_version(session, body.task, body.task_version),
+            models=[model_configs.get_model(session, name) for name in body.models],
+            runs_per_model=body.runs_per_model,
+            max_output_tokens=body.max_output_tokens,
+            temperature=body.temperature,
+        )
 
 
 @router.post(
@@ -114,13 +138,16 @@ def list_runs(
 
 @router.get("/benchmarks/{benchmark_id}/export", response_class=Response)
 def export_benchmark(
-    services: Injected, benchmark_id: UUID, format: Literal["json", "csv"] = "json"
+    services: Injected, benchmark_id: UUID, format: Literal["json", "csv", "html"] = "json"
 ) -> Response:
-    """Every run, as a file."""
+    """Every run, as a file. `html` is the results page to share."""
     with services.sessions() as session:
         benchmark = benchmarks.get_benchmark(session, benchmark_id)
         if format == "csv":
             content, media_type = results.export_csv(session, benchmark), "text/csv"
+        elif format == "html":
+            runs = results.load_runs(session, benchmark_id)
+            content, media_type = render_page([(benchmark, runs)], benchmark.name), "text/html"
         else:
             content = json.dumps(results.export_json(session, benchmark), indent=2)
             media_type = "application/json"
