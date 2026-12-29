@@ -8,11 +8,11 @@
 - [x] Mock provider; Anthropic and OpenAI adapters (tested without the live APIs)
 - [x] Metrics with sample sizes and confidence intervals
 - [x] Command line: run, status, cancel, report, export, doctor, verify
+- [x] Continuous integration on Python 3.12 and 3.13, including the container tests
+- [x] `CONTRIBUTING.md` and `SECURITY.md`
 
 ## Next: finish the first release
 
-- [ ] **Continuous integration.** GitHub Actions for lint, types and tests, with a
-      separate job for the tests that need Docker.
 - [ ] **Check the real providers.** Run one small benchmark against each live API with
       a budget set. Compare the recorded usage with the provider's own numbers.
 - [ ] **REST API** under `/api/v1`: tasks, models, prices, benchmarks, runs, export,
@@ -22,7 +22,7 @@
       run details with the patch and logs, settings.
 - [ ] **Blind comparison.** The tables exist (`comparisons`, `human_preferences`), but
       no code uses them yet. Do not reveal models before a choice is saved.
-- [ ] `docs/architecture.md`, `docs/security.md`, `SECURITY.md` and `CONTRIBUTING.md`.
+- [ ] `docs/architecture.md` and `docs/security.md`.
 
 ## Known gaps
 
