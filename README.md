@@ -59,21 +59,33 @@ start. If something does not work, run `make doctor`.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/new-benchmark.webp" alt="The form for a new benchmark"><br>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/new-benchmark-dark.webp">
+        <img src="docs/images/new-benchmark.webp" alt="The form for a new benchmark">
+      </picture><br>
       <b>Know the cost first.</b> Before anything runs, you see the highest possible cost and how much that many runs can prove.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/task.webp" alt="A task with its problem and source code"><br>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/task-dark.webp">
+        <img src="docs/images/task.webp" alt="A task with its problem and source code">
+      </picture><br>
       <b>Realistic bugs.</b> Each task is a small project with a real kind of bug. Models see the code, not the tests that judge them.
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <img src="docs/images/benchmark.webp" alt="The results of a benchmark"><br>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/benchmark-dark.webp">
+        <img src="docs/images/benchmark.webp" alt="The results of a benchmark">
+      </picture><br>
       <b>Honest results.</b> Every rate comes with its 95% range. Every run is a square that you can open.
     </td>
     <td valign="top">
-      <img src="docs/images/run.webp" alt="One failed run with its patch"><br>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.webp">
+        <img src="docs/images/run.webp" alt="One failed run with its patch">
+      </picture><br>
       <b>Evidence, not scores.</b> Read the exact patch, each failed test, the full answer, and the settings behind it.
     </td>
   </tr>
@@ -92,6 +104,8 @@ flowchart LR
     M2 --> V
     V --> S["Sandbox<br/>hidden tests, no network"]
     S --> R["Success rate,<br/>time, cost"]
+    R ~~~ space[" "]
+    style space fill:none,stroke:none
 ```
 
 1. **Freeze the task.** Code, tests and prompt become a version that never changes.
