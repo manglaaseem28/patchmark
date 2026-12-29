@@ -18,6 +18,7 @@ htmlcov/
 # Node
 node_modules/
 frontend/dist/
+frontend/openapi.json
 *.tsbuildinfo
 
 # Runtime

@@ -1,5 +1,5 @@
 # Local infrastructure only. The API, worker and frontend run on the host
-# (`make dev`) because the worker needs the Docker CLI and must not be given a
+# (`make start`) because the worker needs the Docker CLI and must not be given a
 # mounted Docker socket.
 #
 # Ports are non-default so they do not collide with an existing PostgreSQL/Redis.
