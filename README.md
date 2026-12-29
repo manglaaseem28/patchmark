@@ -25,7 +25,7 @@ Run the tests. Compare correctness, speed and cost over repeated runs.
 
 ![A results page: success rates with their uncertainty, and one square for every run](docs/images/results-page.png)
 
-<p align="center"><sub>A results page made by <code>patchmark page</code>. These models are simulated. On the page, each square opens the patch behind it and the tests it failed.</sub></p>
+<p align="center"><sub>A results page made by <code>patchmark page</code>. These models are simulated, and two of them fail on purpose to show that wrong fixes are caught. On the page, each square opens the patch behind it.</sub></p>
 
 ## Why
 

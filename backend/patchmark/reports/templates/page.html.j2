@@ -41,9 +41,10 @@ section { margin-top: 24px; padding: 24px; background: var(--surface); border-ra
 .scroll { overflow-x: auto; }
 
 /* Success rate: a dot for the measured share, a line for its 95% range. */
-.rates { display: grid; grid-template-columns: max-content minmax(160px, 1fr) max-content max-content; column-gap: 20px; align-items: center; margin-top: 20px; }
+.rates { display: grid; grid-template-columns: fit-content(330px) minmax(160px, 1fr) max-content max-content; column-gap: 20px; align-items: center; margin-top: 20px; }
 .rates .row { display: contents; }
-.plot { position: relative; height: 44px; margin: 0 8px; }
+.rates .name { padding: 6px 0; }
+.plot { position: relative; height: 100%; min-height: 60px; margin: 0 8px; }
 .plot i { position: absolute; inset-block: 0; width: 1px; background: var(--grid); }
 .plot i:first-child { background: var(--axis); }
 .range, .dot { position: absolute; top: 50%; }
@@ -104,7 +105,7 @@ footer li { margin: 4px 0; } footer ul { padding-left: 18px; }
   <p class="muted">{{ tasks|length }} {{ "task" if tasks|length == 1 else "tasks" }} · {{ models|length }} {{ "model" if models|length == 1 else "models" }} · {{ run_count }} independent runs · {{ generated.day }} {{ generated.strftime("%B %Y") }}</p>
   {% if any_simulated %}
   <p class="notice"><strong>{{ "These results are simulated." if all_simulated else "Some of these results are simulated." }}</strong>
-  {{ "The models" if all_simulated else "Models marked “simulated”" }} replay stored patches. They show how Patchmark works, not how a real model performs.</p>
+  {{ "The models" if all_simulated else "Models marked “simulated”" }} replay stored patches. They show how Patchmark works, not how a real model performs. Some simulated models fail on purpose, to show that the hidden tests catch a wrong fix.</p>
   {% endif %}
 </header>
 
@@ -114,7 +115,7 @@ footer li { margin: 4px 0; } footer ul { padding-left: 18px; }
   <div class="rates">
     {% for model in models %}
     <div class="row">
-      <div class="name"><strong>{{ model.name }}</strong>{% if model.is_simulated %}<div class="muted small">simulated</div>{% elif model.model != model.name %}<div class="muted small">{{ model.model }}</div>{% endif %}</div>
+      <div class="name"><strong>{{ model.name }}</strong>{% if model.is_simulated %}<div class="muted small">Simulated{% if model.behaviour %}: {{ model.behaviour[0]|lower }}{{ model.behaviour[1:] }}{% endif %}</div>{% elif model.model != model.name %}<div class="muted small">{{ model.model }}</div>{% endif %}</div>
       <div class="plot">
         {% for tick in (0, 25, 50, 75, 100) %}<i style="left:{{ tick }}%"></i>{% endfor %}
         {% if model.success.value is not none %}

@@ -34,13 +34,14 @@ class ProviderInfo:
         return self.settings_model.model_validate(settings).model_dump(exclude_none=True)
 
 
+# Shown on the results page, so readers know which failures are intended.
 MOCK_MODELS = {
-    "mock-success": "Returns the task's reference patch",
-    "mock-incorrect": "Returns a valid patch that does not solve the task",
-    "mock-mixed": "Solves odd-numbered runs only",
-    "mock-malformed": "Returns text that is not a usable diff",
-    "mock-forbidden": "Tries to modify a protected test file",
-    "mock-flaky": "Rate-limited on the first attempt, then succeeds",
+    "mock-success": "Always gives the correct fix",
+    "mock-incorrect": "Always gives a wrong fix that looks right",
+    "mock-mixed": "Gets every second run wrong",
+    "mock-malformed": "Always answers without a usable patch",
+    "mock-forbidden": "Always tries to change a protected test file",
+    "mock-flaky": "Rate-limited once, then gives the correct fix",
     "mock-rate-limit": "Always rate-limited",
     "mock-timeout": "Always times out",
     "mock-error": "Always fails with a server error",

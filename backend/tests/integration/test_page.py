@@ -56,6 +56,7 @@ def test_shows_every_run_by_what_it_says_about_the_model(harness: Harness) -> No
     names = re.findall(r'<div class="name"><strong>(.*?)</strong>', html)
     assert names == ["mock-success", "mock-mixed", "mock-error"]
     assert "These results are simulated." in html
+    assert "Simulated: gets every second run wrong" in html
 
 
 def test_unfinished_benchmark(harness: Harness) -> None:
