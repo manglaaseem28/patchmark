@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -12,6 +12,7 @@ from patchmark.models import (
     BenchmarkRun,
     BenchmarkTask,
     BenchmarkTaskVersion,
+    Comparison,
     ModelConfiguration,
 )
 from patchmark.models.enums import (
@@ -21,6 +22,8 @@ from patchmark.models.enums import (
     Category,
     Difficulty,
     Outcome,
+    PreferenceChoice,
+    PreferenceReason,
     RunStatus,
 )
 from patchmark.orchestration.state_machine import MODEL_ATTRIBUTABLE
@@ -367,6 +370,130 @@ class EvaluationRead(ReadSchema):
     sandbox_image: str | None
     sandbox_image_id: str | None
     report: dict[str, Any]
+
+
+# --- blind comparisons ---------------------------------------------------------------
+
+
+class ComparisonCreate(Schema):
+    # Only solutions from this benchmark. From all benchmarks if left out.
+    benchmark_id: UUID | None = None
+    # The comparison that was just skipped, so that it does not come back at once.
+    skip: UUID | None = None
+
+
+class PreferenceCreate(Schema):
+    choice: PreferenceChoice
+    reasons: Annotated[list[PreferenceReason], Field(default_factory=list, max_length=20)]
+    comment: Annotated[NonEmpty, Field(max_length=5_000)] | None = None
+
+
+class PreferenceRead(ReadSchema):
+    choice: PreferenceChoice
+    reasons: list[PreferenceReason]
+    comment: str | None
+    created_at: datetime
+
+
+class SolutionTest(BaseModel):
+    suite: Literal["target", "regression"]
+    name: str
+    outcome: Literal["passed", "failed", "error", "skipped"]
+    message: str
+
+
+class Solution(BaseModel):
+    """Untrusted model output. Show it as text, never as HTML."""
+
+    patch: str
+    outcome: Outcome
+    tests: list[SolutionTest]
+    # Who wrote it. Null until the comparison has been judged.
+    run: RunRead | None
+
+    @classmethod
+    def of(cls, run: BenchmarkRun, *, reveal: bool) -> Self:
+        assert run.outcome is not None
+        report = run.evaluation.report if run.evaluation else {}
+        suites: dict[Literal["target", "regression"], Any] = {
+            "target": (report.get("functional") or {}).get("target"),
+            "regression": (report.get("regression") or {}).get("existing"),
+        }
+        return cls(
+            patch=next(a.content for a in run.artifacts if a.kind is ArtifactKind.PATCH),
+            outcome=run.outcome,
+            tests=[
+                SolutionTest(
+                    suite=suite,
+                    name=test["name"],
+                    outcome=test["outcome"],
+                    message=test.get("message", ""),
+                )
+                for suite, result in suites.items()
+                for test in (result or {}).get("tests", [])
+            ],
+            run=RunRead.of(run) if reveal else None,
+        )
+
+
+class ComparisonRead(BaseModel):
+    """Until it is judged, this holds nothing that says which model wrote a solution. That
+    includes the benchmark, the runs, and their time, tokens and cost."""
+
+    id: UUID
+    task: str
+    task_name: str
+    task_version: int
+    problem_statement: str
+    expected_behavior: str
+    # Both solutions come from simulated models, or neither does.
+    is_simulated: bool
+    left: Solution
+    right: Solution
+    preference: PreferenceRead | None
+    created_at: datetime
+
+    @classmethod
+    def of(cls, comparison: Comparison) -> Self:
+        version = comparison.left_run.benchmark.task_version
+        preference = comparison.preference
+        reveal = preference is not None
+        return cls(
+            id=comparison.id,
+            task=version.task.slug,
+            task_name=version.task.name,
+            task_version=version.version,
+            problem_statement=version.problem_statement,
+            expected_behavior=version.expected_behavior,
+            is_simulated=comparison.left_run.model_snapshot["is_simulated"],
+            left=Solution.of(comparison.left_run, reveal=reveal),
+            right=Solution.of(comparison.right_run, reveal=reveal),
+            preference=PreferenceRead.model_validate(preference) if preference else None,
+            created_at=comparison.created_at,
+        )
+
+
+class JudgedComparison(PreferenceRead):
+    """One line in the list of past judgements."""
+
+    id: UUID
+    benchmark: str
+    left_model: str
+    right_model: str
+    is_simulated: bool
+
+    @classmethod
+    def of_comparison(cls, comparison: Comparison) -> Self:
+        assert comparison.preference is not None
+        left, right = comparison.left_run.model_snapshot, comparison.right_run.model_snapshot
+        return cls(
+            **PreferenceRead.model_validate(comparison.preference).model_dump(),
+            id=comparison.id,
+            benchmark=comparison.left_run.benchmark.name,
+            left_model=left["configuration_name"],
+            right_model=right["configuration_name"],
+            is_simulated=left["is_simulated"],
+        )
 
 
 # --- system --------------------------------------------------------------------------

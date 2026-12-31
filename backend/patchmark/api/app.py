@@ -14,7 +14,7 @@ from patchmark.api.dashboard import Dashboard
 from patchmark.api.dependencies import Services
 from patchmark.api.errors import register_error_handlers
 from patchmark.api.middleware import RequestMiddleware
-from patchmark.api.routes import benchmarks, models, runs, system, tasks
+from patchmark.api.routes import benchmarks, comparisons, models, runs, system, tasks
 from patchmark.core.config import get_settings
 from patchmark.core.database import get_session_factory
 from patchmark.core.logging import configure_logging
@@ -34,9 +34,9 @@ def create_app(services: Services) -> FastAPI:
     app.state.services = services
     register_error_handlers(app)
     app.include_router(system.health)
-    for router in (tasks.router, models.router, benchmarks.router, runs.router, system.router):
+    for routes in (tasks, models, benchmarks, runs, comparisons, system):
         app.include_router(
-            router,
+            routes.router,
             prefix=PREFIX,
             responses={code: {"model": ErrorResponse} for code in (404, 409, 422, 503)},
         )

@@ -400,6 +400,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Judged Comparisons
+         * @description Past judgements, newest first. Comparisons without one are left out.
+         */
+        get: operations["list_judged_comparisons"];
+        put?: never;
+        /**
+         * Start Comparison
+         * @description Two solutions to the same prompt, in random order. Replies 409 if none are left.
+         */
+        post: operations["start_comparison"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comparisons/{comparison_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Comparison
+         * @description Who wrote the solutions is included once the comparison has been judged.
+         */
+        get: operations["get_comparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comparisons/{comparison_id}/preference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Preference
+         * @description Judge a comparison and learn who wrote what. A judgement is final.
+         */
+        post: operations["record_preference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/preferences/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Preference Summary
+         * @description What people preferred, over all benchmarks. `both_passed` counts only pairs in which
+         *     both solutions passed every test.
+         */
+        get: operations["get_preference_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/status": {
         parameters: {
             query?: never;
@@ -582,6 +667,45 @@ export interface components {
          * @enum {string}
          */
         Category: "bug_fixing" | "feature_implementation" | "refactoring" | "performance_optimization" | "error_handling" | "concurrency" | "api_development" | "database_operations" | "testing" | "security_improvement";
+        /** ComparisonCreate */
+        ComparisonCreate: {
+            /** Benchmark Id */
+            benchmark_id?: string | null;
+            /** Skip */
+            skip?: string | null;
+        };
+        /**
+         * ComparisonRead
+         * @description Until it is judged, this holds nothing that says which model wrote a solution. That
+         *     includes the benchmark, the runs, and their time, tokens and cost.
+         */
+        ComparisonRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Task */
+            task: string;
+            /** Task Name */
+            task_name: string;
+            /** Task Version */
+            task_version: number;
+            /** Problem Statement */
+            problem_statement: string;
+            /** Expected Behavior */
+            expected_behavior: string;
+            /** Is Simulated */
+            is_simulated: boolean;
+            left: components["schemas"]["Solution"];
+            right: components["schemas"]["Solution"];
+            preference: components["schemas"]["PreferenceRead"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** CostEstimate */
         CostEstimate: {
             /** Run Count */
@@ -660,6 +784,35 @@ export interface components {
              */
             status: string;
         };
+        /**
+         * JudgedComparison
+         * @description One line in the list of past judgements.
+         */
+        JudgedComparison: {
+            choice: components["schemas"]["PreferenceChoice"];
+            /** Reasons */
+            reasons: components["schemas"]["PreferenceReason"][];
+            /** Comment */
+            comment: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Benchmark */
+            benchmark: string;
+            /** Left Model */
+            left_model: string;
+            /** Right Model */
+            right_model: string;
+            /** Is Simulated */
+            is_simulated: boolean;
+        };
         /** Limits */
         Limits: {
             /** Max Runs Per Model */
@@ -668,6 +821,38 @@ export interface components {
             default_max_output_tokens: number;
             /** Generation Timeout Seconds */
             generation_timeout_seconds: number;
+        };
+        /**
+         * Matchup
+         * @description Counted from the side of the first model.
+         */
+        Matchup: {
+            /**
+             * Wins
+             * @default 0
+             */
+            wins: number;
+            /**
+             * Losses
+             * @default 0
+             */
+            losses: number;
+            /**
+             * Ties
+             * @default 0
+             */
+            ties: number;
+            /**
+             * Neither
+             * @default 0
+             */
+            neither: number;
+            /** First */
+            first: string;
+            /** Second */
+            second: string;
+            /** Is Simulated */
+            is_simulated: boolean;
         };
         /** MetricDefinition */
         MetricDefinition: {
@@ -720,6 +905,42 @@ export interface components {
             /** Provider Settings */
             provider_settings?: {
                 [key: string]: unknown;
+            };
+        };
+        /** ModelPreference */
+        ModelPreference: {
+            /**
+             * Wins
+             * @default 0
+             */
+            wins: number;
+            /**
+             * Losses
+             * @default 0
+             */
+            losses: number;
+            /**
+             * Ties
+             * @default 0
+             */
+            ties: number;
+            /**
+             * Neither
+             * @default 0
+             */
+            neither: number;
+            /** Configuration Name */
+            configuration_name: string;
+            /** Model */
+            model: string;
+            /** Is Simulated */
+            is_simulated: boolean;
+            /** Behaviour */
+            behaviour: string | null;
+            win_rate: components["schemas"]["MetricValue"];
+            /** Reasons */
+            reasons: {
+                [key: string]: number;
             };
         };
         /** ModelRead */
@@ -823,6 +1044,17 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** Page[JudgedComparison] */
+        Page_JudgedComparison_: {
+            /** Items */
+            items: components["schemas"]["JudgedComparison"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** Page[ModelRead] */
         Page_ModelRead_: {
             /** Items */
@@ -866,6 +1098,46 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+        };
+        /**
+         * PreferenceChoice
+         * @enum {string}
+         */
+        PreferenceChoice: "left" | "right" | "tie" | "neither";
+        /** PreferenceCreate */
+        PreferenceCreate: {
+            choice: components["schemas"]["PreferenceChoice"];
+            /** Reasons */
+            reasons?: components["schemas"]["PreferenceReason"][];
+            /** Comment */
+            comment?: string | null;
+        };
+        /** PreferenceRead */
+        PreferenceRead: {
+            choice: components["schemas"]["PreferenceChoice"];
+            /** Reasons */
+            reasons: components["schemas"]["PreferenceReason"][];
+            /** Comment */
+            comment: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * PreferenceReason
+         * @enum {string}
+         */
+        PreferenceReason: "correctness" | "readability" | "maintainability" | "architectural_fit" | "simplicity" | "error_handling" | "performance" | "completeness";
+        /** PreferenceSummary */
+        PreferenceSummary: {
+            /** Judged */
+            judged: number;
+            /** Models */
+            models: components["schemas"]["ModelPreference"][];
+            /** Matchups */
+            matchups: components["schemas"]["Matchup"][];
         };
         /**
          * PriceCreate
@@ -1054,6 +1326,35 @@ export interface components {
          * @enum {string}
          */
         RunStatus: "pending" | "generating" | "validating_patch" | "evaluating" | "completed" | "failed" | "timed_out" | "cancelled";
+        /**
+         * Solution
+         * @description Untrusted model output. Show it as text, never as HTML.
+         */
+        Solution: {
+            /** Patch */
+            patch: string;
+            outcome: components["schemas"]["Outcome"];
+            /** Tests */
+            tests: components["schemas"]["SolutionTest"][];
+            run: components["schemas"]["RunRead"] | null;
+        };
+        /** SolutionTest */
+        SolutionTest: {
+            /**
+             * Suite
+             * @enum {string}
+             */
+            suite: "target" | "regression";
+            /** Name */
+            name: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "passed" | "failed" | "error" | "skipped";
+            /** Message */
+            message: string;
+        };
         /** SystemStatus */
         SystemStatus: {
             /** Version */
@@ -2819,6 +3120,310 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvaluationRead"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_judged_comparisons: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_JudgedComparison_"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_comparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonCreate"];
+            };
+        };
+        responses: {
+            /** @description A pair that was opened before but never judged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonRead"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_comparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonRead"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    record_preference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferenceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonRead"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_preference_summary: {
+        parameters: {
+            query?: {
+                both_passed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenceSummary"];
                 };
             };
             /** @description Not Found */
