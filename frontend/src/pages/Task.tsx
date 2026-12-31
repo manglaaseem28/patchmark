@@ -18,7 +18,7 @@ import { queries } from "../api/queries";
 import { BenchmarkTable } from "../components/BenchmarkTable";
 import { Code } from "../components/Code";
 import { Empty, Loaded, PageHeader, Panel } from "../components/Page";
-import { Facts, InlineCode, Time } from "../components/Text";
+import { Facts, InlineCode, Statement, Time } from "../components/Text";
 import { number, words } from "../lib/format";
 import { MONO } from "../theme";
 
@@ -92,8 +92,10 @@ function Details({ task }: { task: Task }) {
                 )
               }
             >
-              <Statement title="Problem" text={version.problem_statement} />
-              <Statement title="Expected behaviour" text={version.expected_behavior} />
+              <Stack sx={{ gap: 2.5 }}>
+                <Statement title="Problem" text={version.problem_statement} />
+                <Statement title="Expected behaviour" text={version.expected_behavior} />
+              </Stack>
             </Panel>
             <Panel
               title="Source code"
@@ -126,17 +128,6 @@ function Details({ task }: { task: Task }) {
         </Loaded>
       </Panel>
     </>
-  );
-}
-
-function Statement({ title, text }: { title: string; text: string }) {
-  return (
-    <Box sx={{ "& + &": { mt: 2.5 } }}>
-      <Typography variant="h3">{title}</Typography>
-      <Typography sx={{ whiteSpace: "pre-line", maxWidth: "76ch" }}>
-        <InlineCode text={text.trim()} />
-      </Typography>
-    </Box>
   );
 }
 

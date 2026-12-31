@@ -1,7 +1,7 @@
-import { Alert, Box, Link, type LinkProps } from "@mui/material";
+import { Alert, Box, Link, type LinkProps, Typography } from "@mui/material";
 import { Fragment } from "react";
 import { Link as RouterLink } from "react-router";
-import { ago, date } from "../lib/format";
+import { ago, date, unwrap } from "../lib/format";
 
 /** Shows `quoted` words as code. */
 export function InlineCode({ text }: { text: string }) {
@@ -50,6 +50,18 @@ export function SimulatedNotice({ all }: { all: boolean }) {
       Simulated models replay stored patches. They show how Patchmark works, not how a real model
       performs. Some fail on purpose, to show that the hidden tests catch a wrong fix.
     </Alert>
+  );
+}
+
+/** A part of a task, as its author wrote it. */
+export function Statement({ title, text }: { title: string; text: string }) {
+  return (
+    <Box>
+      <Typography variant="h3">{title}</Typography>
+      <Typography sx={{ whiteSpace: "pre-line", maxWidth: "76ch" }}>
+        <InlineCode text={unwrap(text.trim())} />
+      </Typography>
+    </Box>
   );
 }
 

@@ -6,13 +6,14 @@ import { useColorScheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Outlet, Link as RouterLink, useLocation } from "react-router";
+import { Outlet, Link as RouterLink, useLocation, useMatch } from "react-router";
 import { queries } from "../api/queries";
 import { InlineCode } from "./Text";
 
 const PAGES = [
   ["/", "Overview"],
   ["/benchmarks", "Benchmarks"],
+  ["/compare", "Blind comparison"],
   ["/tasks", "Tasks"],
   ["/models", "Models"],
   ["/system", "System"],
@@ -22,6 +23,8 @@ const WIDTH = 216;
 export function Layout() {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  // Two solutions next to each other need more room than anything else.
+  const wide = useMatch("/compare/:id") !== null;
   return (
     <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, minHeight: "100vh" }}>
       <Link
@@ -66,7 +69,14 @@ export function Layout() {
         </Box>
       </Box>
       <Box component="main" id="main" sx={{ flex: 1, minWidth: 0 }}>
-        <Box sx={{ maxWidth: 1120, mx: "auto", px: { xs: 2, sm: 4 }, py: { xs: 3, sm: 5 } }}>
+        <Box
+          sx={{
+            maxWidth: wide ? 1760 : 1120,
+            mx: "auto",
+            px: { xs: 2, sm: 4 },
+            py: { xs: 3, sm: 5 },
+          }}
+        >
           <WorkerWarning />
           <Outlet />
         </Box>

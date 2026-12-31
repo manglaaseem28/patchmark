@@ -25,6 +25,7 @@ import { Link, useParams } from "react-router";
 import { api, read, type Schemas } from "../api/client";
 import { type Benchmark, exportUrl, isOpen, queries, type Run } from "../api/queries";
 import { StatusChip } from "../components/BenchmarkTable";
+import { CompareError, useCompare } from "../components/Compare";
 import { Loaded, PageHeader, Panel } from "../components/Page";
 import { RATE_EXPLANATION, RateChart } from "../components/RateChart";
 import { Legend, RunSquares } from "../components/Runs";
@@ -47,6 +48,7 @@ export function BenchmarkPage() {
 function Details({ benchmark }: { benchmark: Benchmark }) {
   const summary = useQuery(queries.summary(benchmark));
   const runs = useQuery(queries.runs(benchmark));
+  const compare = useCompare(benchmark.id);
   const open = isOpen(benchmark.status);
   const finished = benchmark.completed_run_count + benchmark.failed_run_count;
   return (
@@ -63,6 +65,15 @@ function Details({ benchmark }: { benchmark: Benchmark }) {
                 Run again
               </Button>
             )}
+            {!open && (summary.data?.models.length ?? 0) > 1 && (
+              <Button
+                variant="outlined"
+                onClick={() => compare.mutate(undefined)}
+                loading={compare.isPending}
+              >
+                Compare blind
+              </Button>
+            )}
             <DownloadButton benchmark={benchmark} />
           </>
         }
@@ -72,6 +83,7 @@ function Details({ benchmark }: { benchmark: Benchmark }) {
         {benchmark.budget_usd !== null && `budget ${usd(benchmark.budget_usd)} · `}
         started <Time value={benchmark.created_at} />
       </PageHeader>
+      <CompareError error={compare.error} />
       {open && (
         <Box role="status" sx={{ mb: 3 }}>
           <Typography variant="body2" sx={{ mb: 0.75 }}>
@@ -96,7 +108,7 @@ function Details({ benchmark }: { benchmark: Benchmark }) {
                 rows={models.map((model) => ({
                   name: model.configuration_name,
                   detail: model.behaviour ?? model.model,
-                  passed: model.outcomes.passed ?? 0,
+                  count: model.outcomes.passed ?? 0,
                   rate: model.metrics.success_rate ?? { value: null, sample_size: 0 },
                 }))}
               />

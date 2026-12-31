@@ -48,6 +48,13 @@ export function words(value: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** Joins lines that were broken only to fit a text file. Paragraphs, lists and indented or
+ * fenced code keep their lines. */
+export function unwrap(text: string): string {
+  if (text.includes("```")) return text;
+  return text.replace(/(\S)[ \t]*\n(?!\s*\n| {4}|\t)[ ]*(?![-*] |\d+\. )(?=\S)/g, "$1 ");
+}
+
 export function metric(
   definition: Schemas["MetricDefinition"],
   { value, low, high }: Schemas["MetricValue"],

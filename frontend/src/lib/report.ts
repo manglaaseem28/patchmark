@@ -17,13 +17,24 @@ export function testsOf(evaluation: Schemas["EvaluationRead"] | undefined): Test
     ["regression", report.regression?.existing],
   ];
   return suites.flatMap(([suite, result]) =>
-    (result?.tests ?? []).map((test) => ({
-      suite,
-      name: test.name.split("::").at(-1) ?? test.name,
-      passed: test.outcome === "passed" || test.outcome === "skipped",
-      message: test.message ?? "",
-    })),
+    (result?.tests ?? []).map((test) => caseOf(suite, test.name, test.outcome, test.message)),
   );
+}
+
+/** The same for a solution in a blind comparison. */
+export function casesOf(solution: Schemas["Solution"]): TestCase[] {
+  return solution.tests.map((test) =>
+    caseOf(test.suite === "target" ? "fix" : "regression", test.name, test.outcome, test.message),
+  );
+}
+
+function caseOf(suite: SuiteName, name: string, outcome: string, message = ""): TestCase {
+  return {
+    suite,
+    name: name.split("::").at(-1) ?? name,
+    passed: outcome === "passed" || outcome === "skipped",
+    message,
+  };
 }
 
 /** For example "4 of 19", or a dash if the suite did not run. */

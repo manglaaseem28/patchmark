@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Schemas } from "../api/client";
-import { ago, duration, metric, plural, usd, wilson, words } from "./format";
+import { ago, duration, metric, plural, unwrap, usd, wilson, words } from "./format";
 
 const definition = (unit: Schemas["MetricDefinition"]["unit"]) => ({
   name: "m",
@@ -41,4 +41,13 @@ test("wording", () => {
   expect(ago("2026-01-01T23:59:30Z", now)).toBe("just now");
   expect(ago("2026-01-01T21:00:00Z", now)).toBe("3 hours ago");
   expect(ago("2026-01-01T00:00:00Z", now)).toBe("yesterday");
+});
+
+test("lines broken to fit a file are joined, and structure is kept", () => {
+  expect(unwrap("One long\nsentence.\n\nNext.")).toBe("One long sentence.\n\nNext.");
+  expect(unwrap("- first\n  goes on\n- second")).toBe("- first goes on\n- second");
+  expect(unwrap("Steps:\n1. one\n2. two")).toBe("Steps:\n1. one\n2. two");
+  const code = "Call it:\n\n    x = 1\n    y = 2";
+  expect(unwrap(code)).toBe(code);
+  expect(unwrap("```\na\nb\n```")).toBe("```\na\nb\n```");
 });

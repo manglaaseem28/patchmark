@@ -3,6 +3,8 @@ import { Layout } from "./components/Layout";
 import { Empty, PageHeader } from "./components/Page";
 import { BenchmarkPage } from "./pages/Benchmark";
 import { BenchmarksPage } from "./pages/Benchmarks";
+import { ComparisonPage } from "./pages/Comparison";
+import { ComparisonsPage } from "./pages/Comparisons";
 import { ModelsPage } from "./pages/Models";
 import { NewBenchmarkPage } from "./pages/NewBenchmark";
 import { OverviewPage } from "./pages/Overview";
@@ -20,6 +22,8 @@ export function App() {
         <Route path="benchmarks/new" element={<NewBenchmarkPage />} />
         <Route path="benchmarks/:id" element={<BenchmarkPage />} />
         <Route path="runs/:id" element={<RunPage />} />
+        <Route path="compare" element={<ComparisonsPage />} />
+        <Route path="compare/:id" element={<ComparisonPage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="tasks/:id" element={<TaskPage />} />
         <Route path="models" element={<ModelsPage />} />

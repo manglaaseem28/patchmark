@@ -66,7 +66,13 @@ export function Panel({ title, description, action, children }: PanelProps) {
     >
       <Stack
         direction="row"
-        sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 2, mb: 2 }}
+        sx={{
+          flexWrap: { xs: "wrap", sm: "nowrap" },
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 2,
+          mb: 2,
+        }}
       >
         <div>
           <Typography variant="h2">{title}</Typography>

@@ -5,9 +5,17 @@ import { percent } from "../lib/format";
 export type RateRow = {
   name: string;
   detail: string | null;
-  passed: number;
+  /** How often it happened, out of the rate's sample size. */
+  count: number;
   rate: Schemas["MetricValue"];
 };
+
+/** What the share means. Blue is for passed tests only, so a preference is neutral. */
+const MEANINGS = {
+  passed: { word: "passed", unit: "runs", dot: "data.passed", range: "data.range" },
+  preferred: { word: "preferred", unit: "judgements", dot: "text.primary", range: "data.axis" },
+};
+type Meaning = keyof typeof MEANINGS;
 
 const TICKS = [0, 25, 50, 75, 100];
 
@@ -15,7 +23,7 @@ export const RATE_EXPLANATION =
   "The dot is the share of runs that passed every hidden test. The line is the 95% range: where two lines overlap, these runs do not show which model is better.";
 
 /** One row per model: a dot for the measured share, a line for its 95% range. */
-export function RateChart({ rows }: { rows: RateRow[] }) {
+export function RateChart({ rows, meaning = "passed" }: { rows: RateRow[]; meaning?: Meaning }) {
   return (
     <Box
       sx={{
@@ -29,7 +37,7 @@ export function RateChart({ rows }: { rows: RateRow[] }) {
       }}
     >
       {rows.map((row) => (
-        <Row key={row.name} {...row} />
+        <Row key={row.name} {...row} meaning={meaning} />
       ))}
       <Box aria-hidden sx={{ display: { xs: "none", sm: "block" } }} />
       <Box
@@ -51,8 +59,9 @@ export function RateChart({ rows }: { rows: RateRow[] }) {
   );
 }
 
-function Row({ name, detail, passed, rate }: RateRow) {
+function Row({ name, detail, count, rate, meaning }: RateRow & { meaning: Meaning }) {
   const { value, low, high, sample_size } = rate;
+  const { word, unit, dot, range } = MEANINGS[meaning];
   return (
     <Box
       sx={{
@@ -95,12 +104,12 @@ function Row({ name, detail, passed, rate }: RateRow) {
         ))}
         {value !== null && low != null && high != null && (
           <Tooltip
-            title={`${percent(value)} passed (${passed} of ${sample_size})\n95% range: ${percent(low)} to ${percent(high)}`}
+            title={`${percent(value)} ${word} (${count} of ${sample_size})\n95% range: ${percent(low)} to ${percent(high)}`}
           >
             <Box
               role="img"
               tabIndex={0}
-              aria-label={`${name}: ${percent(value)} passed, 95% range ${percent(low)} to ${percent(high)}`}
+              aria-label={`${name}: ${percent(value)} ${word}, 95% range ${percent(low)} to ${percent(high)}`}
               sx={{ position: "absolute", inset: 0, borderRadius: 1 }}
             >
               <Box
@@ -111,7 +120,7 @@ function Row({ name, detail, passed, rate }: RateRow) {
                   width: `${(high - low) * 100}%`,
                   height: 4,
                   borderRadius: 1,
-                  bgcolor: "data.range",
+                  bgcolor: range,
                 }}
               />
               <Box
@@ -122,7 +131,7 @@ function Row({ name, detail, passed, rate }: RateRow) {
                   width: 14,
                   height: 14,
                   borderRadius: "50%",
-                  bgcolor: "data.passed",
+                  bgcolor: dot,
                   boxShadow: "0 0 0 2px var(--mui-palette-background-paper)",
                 }}
               />
@@ -138,7 +147,7 @@ function Row({ name, detail, passed, rate }: RateRow) {
         color="textSecondary"
         sx={{ display: { xs: "none", sm: "block" }, fontVariantNumeric: "tabular-nums" }}
       >
-        {sample_size ? `${passed} of ${sample_size} runs` : "no result yet"}
+        {sample_size ? `${count} of ${sample_size} ${unit}` : "no result yet"}
       </Typography>
     </Box>
   );

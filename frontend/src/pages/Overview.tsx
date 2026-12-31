@@ -7,23 +7,20 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link } from "react-router";
 import type { Schemas } from "../api/client";
 import { queries } from "../api/queries";
 import { BenchmarkTable } from "../components/BenchmarkTable";
+import { useKind } from "../components/Kind";
 import { Empty, Loaded, PageHeader, Panel } from "../components/Page";
 import { RATE_EXPLANATION, RateChart } from "../components/RateChart";
 import { SimulatedNotice, To } from "../components/Text";
 import { plural } from "../lib/format";
 
 type Overview = Schemas["Overview"];
-type Kind = "real" | "simulated";
 
 export function OverviewPage() {
   const results = useQuery(queries.results());
@@ -62,42 +59,21 @@ export function OverviewPage() {
 }
 
 function Results({ overview }: { overview: Overview }) {
-  const groups: Record<Kind, Overview["models"]> = {
-    real: overview.models.filter((model) => !model.is_simulated),
-    simulated: overview.models.filter((model) => model.is_simulated),
-  };
-  const [chosen, setChosen] = useState<Kind>();
-  const kind = chosen ?? (groups.real.length ? "real" : "simulated");
-  const models = groups[kind];
+  const { simulated, shown: models, choice } = useKind(overview.models);
   if (overview.models.length === 0) return null;
-
-  const both = groups.real.length > 0 && groups.simulated.length > 0;
   return (
     <>
-      {kind === "simulated" && <SimulatedNotice all />}
+      {simulated && <SimulatedNotice all />}
       <Panel
         title="How often each model solves a task"
         description={RATE_EXPLANATION}
-        action={
-          both && (
-            <ToggleButtonGroup
-              exclusive
-              size="small"
-              aria-label="Which models to show"
-              value={kind}
-              onChange={(_, value: Kind | null) => value && setChosen(value)}
-            >
-              <ToggleButton value="real">Real</ToggleButton>
-              <ToggleButton value="simulated">Simulated</ToggleButton>
-            </ToggleButtonGroup>
-          )
-        }
+        action={choice}
       >
         <RateChart
           rows={models.map((model) => ({
             name: model.configuration_name,
             detail: model.behaviour ?? model.model,
-            passed: model.passed,
+            count: model.passed,
             rate: model.success_rate,
           }))}
         />

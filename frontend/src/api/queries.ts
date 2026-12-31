@@ -4,6 +4,7 @@ import { api, read, type Schemas } from "./client";
 export type Benchmark = Schemas["BenchmarkRead"];
 export type BenchmarkStatus = Schemas["BenchmarkStatus"];
 export type Run = Schemas["RunRead"];
+export type Comparison = Schemas["ComparisonRead"];
 type Plan = Schemas["BenchmarkPlan"];
 
 const PAGE = 200;
@@ -199,6 +200,36 @@ export const queries = {
         read(api.GET("/api/v1/runs/{run_id}/evaluation", { params: { path: { run_id: run.id } } })),
       // A run whose tests never started has no evaluation.
       enabled: run.tests_total !== null || run.regression_detected !== null,
+    }),
+
+  comparison: (id: string) =>
+    queryOptions({
+      queryKey: ["comparisons", id],
+      queryFn: () =>
+        read(
+          api.GET("/api/v1/comparisons/{comparison_id}", {
+            params: { path: { comparison_id: id } },
+          }),
+        ),
+    }),
+
+  judged: (limit: number, offset: number) =>
+    queryOptions({
+      queryKey: ["judged", { limit, offset }],
+      queryFn: () => read(api.GET("/api/v1/comparisons", { params: { query: { limit, offset } } })),
+      placeholderData: keepPreviousData,
+    }),
+
+  preferences: (bothPassed: boolean) =>
+    queryOptions({
+      queryKey: ["preferences", { bothPassed }],
+      queryFn: () =>
+        read(
+          api.GET("/api/v1/preferences/summary", {
+            params: { query: { both_passed: bothPassed } },
+          }),
+        ),
+      placeholderData: keepPreviousData,
     }),
 };
 
