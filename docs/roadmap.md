@@ -12,6 +12,7 @@
 - [x] REST API for tasks, models, prices, benchmarks, runs and export
 - [x] Dashboard: start benchmarks with their cost shown first, results, single runs, tasks,
       models, prices and system state
+- [x] Blind comparison: judge two solutions before learning which models wrote them
 - [x] Continuous integration for the backend, the dashboard and the container tests
 - [x] Guides for users and contributors, including architecture and security
 
@@ -23,11 +24,6 @@
 - [ ] **Harder tasks.** The current five are small. If strong models pass them all, add
       tasks that need changes in several files.
 
-## Then: finish the first release
-
-- [ ] **Blind comparison.** The tables exist (`comparisons`, `human_preferences`), but
-      no code uses them yet. Do not reveal models before a choice is saved.
-
 ## Known gaps
 
 - [ ] A provider request in progress cannot be interrupted. Cancelling takes effect
@@ -37,6 +33,7 @@
 - [ ] Tasks can be archived in the dashboard and the API, but not from the command line.
       Models cannot be archived yet.
 - [ ] The dashboard cannot create or edit a task. Use `patchmark tasks import` or the API.
+- [ ] Judgements from blind comparisons are not part of exports or the results page.
 - [ ] The sandbox image is not pinned by digest. Each result records the image ID.
 
 ## Later

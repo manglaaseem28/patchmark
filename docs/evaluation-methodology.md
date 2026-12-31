@@ -51,10 +51,29 @@ Every value is shown with its sample size, `n`. The definitions live in
 - Cost is **unknown**, not zero, when a price is missing or a request that may have
   been billed did not report its usage.
 
+## What people prefer
+
+A [blind comparison](dashboard.md#compare-two-solutions-blind) is an opinion about the code,
+not a measurement of whether it works. It is reported separately and never changes a
+success rate.
+
+| Number | Definition | `n` |
+|---|---|---|
+| Win rate | Pairs a model won ÷ pairs it won or lost | Pairs with a winner |
+| Equally good, neither acceptable | Counted, but not part of the win rate | All judged pairs |
+
+- Win rates have the same 95% intervals as success rates.
+- A solution meets each other model at most once, and identical patches are left out
+  ([ADR 0009](decisions/0009-blind-comparison.md)).
+- A win rate depends on the opponents, so look at model against model as well.
+- Test results are visible while judging. Use **Both passed** to see preferences that the
+  tests cannot explain.
+
 ## Limitations
 
 - Passing tests is evidence, not proof, of a correct solution. Quality,
-  maintainability and security are not measured automatically.
+  maintainability and security are not measured automatically. Blind comparisons add one
+  person's view of them.
 - Five small Python tasks do not represent software engineering in general.
 - The built-in tasks are public, so future models may have seen them.
 - Models answer once, without tools or feedback. This does not measure agents.

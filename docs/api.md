@@ -39,6 +39,27 @@ curl $API/benchmarks/ID/summary
 curl "$API/benchmarks/ID/export?format=html" --output results.html
 ```
 
+## A blind comparison
+
+Ask for two solutions to the same prompt. Add `"benchmark_id"` to use one benchmark only:
+
+```bash
+curl $API/comparisons --header "Content-Type: application/json" --data '{}'
+```
+
+`left` and `right` each hold a patch and its test results. `run` is `null` in both, and
+nothing else in the reply says which model wrote them. Judge with `left`, `right`, `tie` or
+`neither`:
+
+```bash
+curl $API/comparisons/ID/preference \
+  --header "Content-Type: application/json" \
+  --data '{"choice": "left", "reasons": ["readability"], "comment": "Easier to follow"}'
+```
+
+The reply now includes both runs with their models. A second judgement is refused with 409.
+Asking for a pair when none is left also replies 409.
+
 ## Endpoints
 
 | Path under `/api/v1` | Purpose |
@@ -52,6 +73,9 @@ curl "$API/benchmarks/ID/export?format=html" --output results.html
 | `/benchmarks/{id}/runs`, `/benchmarks/{id}/export` | Every run, as JSON, CSV or a results page |
 | `/runs/{id}`, also with `/artifacts` or `/evaluation` | One run: requests, patch and tests |
 | `/results` | Every model on every task, over all benchmarks |
+| `/comparisons`, `/comparisons/{id}` | Get two solutions to judge; list past judgements |
+| `/comparisons/{id}/preference` | Save a judgement and learn who wrote what |
+| `/preferences/summary` | What people preferred |
 | `/metrics` | What each number means |
 | `/system/status` | Worker, queue and limits |
 

@@ -14,7 +14,7 @@ how they work together.
 | Package | Responsibility |
 |---|---|
 | `schemas`, `models` | Input validation; database tables |
-| `services` | Tasks, models, benchmarks, results. Entry points call these |
+| `services` | Tasks, models, benchmarks, results, comparisons. Entry points call these |
 | `orchestration` | Run lifecycle. `store.py` makes every state change |
 | `providers` | One adapter per model API |
 | `patches`, `sandbox`, `evaluators` | Validate, execute and judge a patch |
@@ -43,6 +43,8 @@ dashboard: `make dashboard-check`, and `make api-types` after changing the API.
 - **Security:** generated code only runs in the sandbox. Do not add mounts, network
   access or capabilities. Never log or store credentials, prompts or source code in
   logs. Hidden tests and `mock/` patches must never reach a prompt or an export.
+- **Blindness:** before a judgement is saved, the API must not return anything that says
+  which model wrote a solution ([ADR 0009](docs/decisions/0009-blind-comparison.md)).
 - **Honesty:** unknown costs stay unknown, simulated results stay labelled, and every
   metric shows its sample size.
 - **Git:** small commits with `feat:`, `fix:`, `docs:`, `test:`, `chore:` or `ci:`.

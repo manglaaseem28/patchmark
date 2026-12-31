@@ -110,12 +110,16 @@ erDiagram
     RUN ||--o{ ARTIFACT : "answer, patch, log"
     RUN |o--o| EVALUATION : "is judged by"
     PRICE ||--o{ ATTEMPT : "gives a cost"
+    COMPARISON }o--|| RUN : "shows as A or B"
+    COMPARISON |o--o| PREFERENCE : "is judged by"
 ```
 
 - **Task versions never change.** Source, hidden tests and problem are stored with a
   checksum. A correction is a new version.
 - **Benchmarks freeze their input.** The prompt and every model setting are copied at the
   start, so a result can still be explained after a model was changed.
+- **A comparison keeps its order.** It stores which run was A and which was B, so a
+  judgement can always be traced to both solutions.
 - **Costs keep their price.** Entering a new price does not change old results.
 
 ## The code
@@ -125,7 +129,7 @@ backend/patchmark/
   api/            Routes, request checks, serving the dashboard
   cli/            Commands
   workers/        Celery tasks
-  services/       Tasks, models, benchmarks, results: what the entry points call
+  services/       Tasks, models, benchmarks, results, comparisons: what the entry points call
   orchestration/  The life of a run. store.py makes every state change
   providers/      One adapter per model provider
   patches/        Parse and validate a diff

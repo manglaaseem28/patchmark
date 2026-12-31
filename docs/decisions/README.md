@@ -13,3 +13,4 @@ record rather than rewriting an old one; mark superseded records as such.
 | [0006](0006-sandbox-without-mounts.md) | The sandbox receives its workspace on stdin, with no mounts |
 | [0007](0007-outcome-attribution.md) | Success rate counts only outcomes attributable to the model |
 | [0008](0008-local-api-without-login.md) | The API is local and has no login |
+| [0009](0009-blind-comparison.md) | People compare solutions without knowing the models |

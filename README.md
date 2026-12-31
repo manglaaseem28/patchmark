@@ -39,6 +39,7 @@ Patchmark answers the practical questions:
 - Does the patch fix the problem **without breaking what already worked**?
 - How often does it work over **repeated, independent runs**?
 - What does each **successful** fix cost, in money and in time?
+- Which code would **people** rather keep, when they do not know who wrote it?
 
 ## Quick start
 
@@ -87,6 +88,15 @@ start. If something does not work, run `make doctor`.
         <img src="docs/images/run.webp" alt="One failed run with its patch">
       </picture><br>
       <b>Evidence, not scores.</b> Read the exact patch, each failed test, the full answer, and the settings behind it.
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/blind-comparison-dark.webp">
+        <img src="docs/images/blind-comparison.webp" alt="Two solutions side by side, called A and B">
+      </picture><br>
+      <b>Your judgement, without the brand.</b> Tests cannot say which code you would rather maintain. Choose between two solutions first, and find out who wrote them after.
     </td>
   </tr>
 </table>
@@ -151,9 +161,9 @@ Put your key in `.env`, then add the model and its price on the **Models** page.
 | Five built-in tasks, patch checks and Docker sandbox | ✅ Working |
 | Retries, budgets, cancellation and crash recovery | ✅ Working |
 | Reports, exports and a results page to share | ✅ Working |
+| Blind comparison by people | ✅ Working |
 | Anthropic and OpenAI | 🧪 Tested against a simulated API only |
 | Results for real models | ⏳ Next |
-| Blind comparison by people | 📋 Planned |
 
 The [roadmap](docs/roadmap.md) has the details and the known gaps.
 
@@ -176,6 +186,7 @@ The choices that shape Patchmark are written down with their trade-offs:
 - [Model patches are parsed, checked and written again](docs/decisions/0005-canonical-patches.md)
 - [The sandbox gets no mounts and no network](docs/decisions/0006-sandbox-without-mounts.md)
 - [Success rate counts only what the model is responsible for](docs/decisions/0007-outcome-attribution.md)
+- [People compare solutions without knowing the models](docs/decisions/0009-blind-comparison.md)
 
 [All decisions →](docs/decisions/README.md)
 
